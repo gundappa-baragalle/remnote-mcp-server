@@ -464,7 +464,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_set_property',
     description:
-      'Set or clear a tag/table property value on a Rem by exact IDs. The bridge verifies the property belongs to the supplied tag/table Rem, adds the tag idempotently, then writes the property value. For select properties, pass the option Rem ID as value.kind="rem_reference".',
+      'Set or clear a tag/table property value on a Rem by exact IDs. The bridge verifies the property belongs to the supplied tag/table Rem, adds the tag idempotently, then writes the property value. For select properties, pass the option Rem ID as value.kind="rem_reference". To reference a specific alias of a Rem, also pass value.aliasId (the alias Rem ID); the bridge verifies it belongs to the referenced Rem.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -509,6 +509,11 @@ export const FALLBACK_TOOLS = [
                   type: 'string',
                   description: 'Referenced Rem ID; use select-option Rem IDs here too',
                 },
+                aliasId: {
+                  type: 'string',
+                  description:
+                    'Optional alias Rem ID of the referenced Rem; stores an alias reference (renders the alias text) instead of a primary-name reference',
+                },
               },
               required: ['kind', 'remId'],
               additionalProperties: false,
@@ -526,7 +531,7 @@ export const FALLBACK_TOOLS = [
             },
           ],
           description:
-            'Property value. Use text for plain values, rem_reference for Rem references and select options, or clear to remove the value.',
+            'Property value. Use text for plain values, rem_reference for Rem references and select options (optionally with aliasId to reference a specific alias of the Rem), or clear to remove the value.',
         },
       },
       required: ['remId', 'tagRemId', 'propertyRemId', 'value'],

@@ -181,6 +181,7 @@ If any precondition is missing, stop and fix setup first.
   - `remnote-cli set-property <rem-id> --tag-id <tag-rem-id> --property-id <property-rem-id> --rem-reference-id <option-rem-id> --text`
   - `remnote-cli set-property <rem-id> --tag-id <tag-rem-id> --property-id <property-rem-id> --clear --text`
   - For select properties, pass the option Rem ID with `--rem-reference-id`.
+  - To reference a specific alias instead of the primary name, add `--rem-reference-alias-id <alias-rem-id>` (requires `--rem-reference-id`).
   - For inline references inside text values, use `[[id:<remId>]]`.
 - Replace direct children (destructive, only with explicit user intent):
   - `remnote-cli replace-children <parent-rem-id> --content-file /tmp/replacement.md --text`

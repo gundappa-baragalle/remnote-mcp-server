@@ -426,6 +426,7 @@ remnote-cli set-property <rem-id> --tag-id <tag-rem-id> --property-id <property-
 | `--property-id <id>`      | none    | Exact property Rem ID under the tag/table Rem         |
 | `--value <text>`          | none    | Set a plain text or markdown property value           |
 | `--rem-reference-id <id>` | none    | Set a Rem reference value; use select option IDs here |
+| `--rem-reference-alias-id <id>` | none | Reference this alias of `--rem-reference-id` instead of its primary name (requires `--rem-reference-id`) |
 | `--clear`                 | false   | Clear the property value                              |
 
 Examples:

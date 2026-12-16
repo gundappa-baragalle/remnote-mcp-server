@@ -544,11 +544,13 @@ Set or clear a tag/table property value on a Rem using exact IDs.
 | `remId` | string | Yes | Rem ID whose property value should change |
 | `tagRemId` | string | Yes | Exact tag/table Rem ID that owns the property |
 | `propertyRemId` | string | Yes | Exact property Rem ID under the tag/table Rem |
-| `value` | object | Yes | `{ kind: "text", text }`, `{ kind: "rem_reference", remId }`, or `{ kind: "clear" }` |
+| `value` | object | Yes | `{ kind: "text", text }`, `{ kind: "rem_reference", remId, aliasId? }`, or `{ kind: "clear" }` |
 
 The bridge verifies that `propertyRemId` is a property child of `tagRemId`, adds the tag idempotently to `remId`, and
 then writes the property value. For single-select and multi-select properties, pass the option Rem ID through
-`value.kind: "rem_reference"`. Text values also support `[[id:<remId>]]` for exact inline references.
+`value.kind: "rem_reference"`. To reference a specific alias of a Rem instead of its primary name, pass
+`value.aliasId` (the alias Rem ID); the bridge verifies it belongs to the referenced Rem. Text values also support
+`[[id:<remId>]]` for exact inline references.
 
 Examples:
 

@@ -486,6 +486,28 @@ describe('command bridge action mapping', () => {
     executeSpy.mockRestore();
   });
 
+  it('maps set-property --rem-reference-alias-id to set_property payload', async () => {
+    const executeSpy = await runCommand([
+      'set-property',
+      'abc123',
+      '--tag-id',
+      'tag1',
+      '--property-id',
+      'prop1',
+      '--rem-reference-id',
+      'target1',
+      '--rem-reference-alias-id',
+      'alias1',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('set_property', {
+      remId: 'abc123',
+      tagRemId: 'tag1',
+      propertyRemId: 'prop1',
+      value: { kind: 'rem_reference', remId: 'target1', aliasId: 'alias1' },
+    });
+    executeSpy.mockRestore();
+  });
+
   it('maps set-property --clear to set_property payload', async () => {
     const executeSpy = await runCommand([
       'set-property',

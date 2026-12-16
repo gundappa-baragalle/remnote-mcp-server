@@ -354,6 +354,13 @@ export const SetPropertyValueSchema = z.discriminatedUnion('kind', [
         .string()
         .min(1)
         .describe('Referenced Rem ID; use this for select-option Rem IDs too'),
+      aliasId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          'Optional alias Rem ID of the referenced Rem; stores an alias reference (renders the alias text) instead of a primary-name reference'
+        ),
     })
     .strict(),
   z

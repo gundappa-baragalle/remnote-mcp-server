@@ -544,6 +544,17 @@ describe('SetPropertySchema', () => {
     ).toEqual({ kind: 'rem_reference', remId: 'option-rem-id' });
   });
 
+  it('should validate Rem reference property writes with an alias', () => {
+    expect(
+      SetPropertySchema.parse({
+        remId: 'note',
+        tagRemId: 'tag',
+        propertyRemId: 'property',
+        value: { kind: 'rem_reference', remId: 'target-rem-id', aliasId: 'alias-rem-id' },
+      }).value
+    ).toEqual({ kind: 'rem_reference', remId: 'target-rem-id', aliasId: 'alias-rem-id' });
+  });
+
   it('should validate property clearing', () => {
     expect(
       SetPropertySchema.parse({

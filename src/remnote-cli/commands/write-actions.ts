@@ -202,6 +202,11 @@ export function registerSetPropertyCommand(program: Command): void {
       'Set a Rem reference value; use select-option Rem IDs here too',
       validate
     )
+    .option(
+      '--rem-reference-alias-id <id>',
+      'Reference this alias of --rem-reference-id instead of its primary name (requires --rem-reference-id)',
+      validate
+    )
     .option('--clear', 'Clear the property value')
     .action(async (remId: string, opts) => {
       const globalOpts = program.opts();
@@ -219,11 +224,21 @@ export function registerSetPropertyCommand(program: Command): void {
           throw new Error('Provide exactly one of --value, --rem-reference-id, or --clear.');
         }
 
+        if (opts.remReferenceAliasId !== undefined && opts.remReferenceId === undefined) {
+          throw new Error('--rem-reference-alias-id requires --rem-reference-id.');
+        }
+
         const value =
           opts.value !== undefined
             ? { kind: 'text', text: opts.value }
             : opts.remReferenceId !== undefined
-              ? { kind: 'rem_reference', remId: opts.remReferenceId }
+              ? {
+                  kind: 'rem_reference',
+                  remId: opts.remReferenceId,
+                  ...(opts.remReferenceAliasId !== undefined
+                    ? { aliasId: opts.remReferenceAliasId }
+                    : {}),
+                }
               : { kind: 'clear' };
 
         const payload: Record<string, unknown> = {

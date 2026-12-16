@@ -1039,7 +1039,7 @@ export const UPDATE_TAGS_TOOL = {
 export const SET_PROPERTY_TOOL = {
   name: 'remnote_set_property',
   description:
-    'Set or clear a tag/table property value on a Rem by exact IDs. The bridge verifies the property belongs to the supplied tag/table Rem, adds the tag idempotently, then writes the property value. For select properties, pass the option Rem ID as value.kind="rem_reference".',
+    'Set or clear a tag/table property value on a Rem by exact IDs. The bridge verifies the property belongs to the supplied tag/table Rem, adds the tag idempotently, then writes the property value. For select properties, pass the option Rem ID as value.kind="rem_reference". To reference a specific alias of a Rem, also pass value.aliasId (the alias Rem ID); the bridge verifies it belongs to the referenced Rem.',
   inputSchema: {
     type: 'object' as const,
     properties: {
@@ -1075,6 +1075,11 @@ export const SET_PROPERTY_TOOL = {
                 type: 'string',
                 description: 'Referenced Rem ID; use select-option Rem IDs here too',
               },
+              aliasId: {
+                type: 'string',
+                description:
+                  'Optional alias Rem ID of the referenced Rem; stores an alias reference (renders the alias text) instead of a primary-name reference',
+              },
             },
             required: ['kind', 'remId'],
             additionalProperties: false,
@@ -1089,7 +1094,7 @@ export const SET_PROPERTY_TOOL = {
           },
         ],
         description:
-          'Property value. Use text for plain values, rem_reference for Rem references and select options, or clear to remove the value.',
+          'Property value. Use text for plain values, rem_reference for Rem references and select options (optionally with aliasId to reference a specific alias of the Rem), or clear to remove the value.',
       },
     },
     required: ['remId', 'tagRemId', 'propertyRemId', 'value'],
@@ -1562,7 +1567,7 @@ export function registerAllTools(
               'Need to move a note? Use remnote_move_note dryRun first, include expectedOldParentRemId for stale-context protection, then rerun with dryRun=false after approval.',
               'Need to replace children? Check remnote_status first; remnote_replace_children requires acceptReplaceOperation=true, preserves parent metadata, and supports [[id:<remId>]] for exact inline Rem references.',
               'Need to update tags on an existing note? Use remnote_update_tags with exact tag Rem IDs.',
-              'Need to set a tag/table property value? Use remnote_set_property with exact remId, tagRemId, propertyRemId, and a text/rem_reference/clear value payload. For select properties, pass the option Rem ID as rem_reference.remId; for inline references in text values, use [[id:<remId>]].',
+              "Need to set a tag/table property value? Use remnote_set_property with exact remId, tagRemId, propertyRemId, and a text/rem_reference/clear value payload. For select properties, pass the option Rem ID as rem_reference.remId; to reference a specific alias, pass rem_reference.aliasId as well (verified against the referenced Rem's aliases); for inline references in text values, use [[id:<remId>]].",
             ],
             navigationPresets: {
               orientation: NAVIGATION_PRESET,

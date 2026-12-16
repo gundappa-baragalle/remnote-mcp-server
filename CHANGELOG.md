@@ -11,6 +11,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Add real RemNote alias writes through `remnote_create_note`, `remnote_update_note`, `remnote-cli create`, and
   `remnote-cli update`, with normalization, idempotency, exact removal, Unicode preservation, and MCP/MCPB/CLI parity.
+- Add optional `aliasId` to `remnote_set_property` `rem_reference` values (and `--rem-reference-alias-id` on
+  `remnote-cli set-property`) so properties can reference a specific alias of a Rem instead of its primary name;
+  the bridge verifies the alias belongs to the referenced Rem.
 
 ### Changed
 
