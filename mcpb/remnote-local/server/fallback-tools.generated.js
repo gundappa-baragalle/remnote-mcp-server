@@ -276,7 +276,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_update_note',
     description:
-      'Update note metadata in RemNote with an optional title change and exact additive/removal alias operations. The title supports exact Rem references as [[id:<remId>]].',
+      'Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, and optional text highlighting. The title supports exact Rem references as [[id:<remId>]].',
     inputSchema: {
       type: 'object',
       properties: {
@@ -301,6 +301,10 @@ export const FALLBACK_TOOLS = [
             type: 'string',
           },
           description: 'Aliases to remove by exact whitespace-normalized, case-sensitive match',
+        },
+        highlight: {
+          description:
+            'Highlight color palette ID applied to the Rem text (e.g. 3), or null to remove highlighting',
         },
       },
       required: ['remId'],

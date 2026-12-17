@@ -375,6 +375,22 @@ describe('command bridge action mapping', () => {
     executeSpy.mockRestore();
   });
 
+  it('maps update --highlight and --clear-highlight to update_note payload', async () => {
+    const highlightSpy = await runCommand(['update', 'abc123', '--highlight', '3']);
+    expect(highlightSpy).toHaveBeenCalledWith('update_note', {
+      remId: 'abc123',
+      highlight: 3,
+    });
+    highlightSpy.mockRestore();
+
+    const clearSpy = await runCommand(['update', 'abc123', '--clear-highlight']);
+    expect(clearSpy).toHaveBeenCalledWith('update_note', {
+      remId: 'abc123',
+      highlight: null,
+    });
+    clearSpy.mockRestore();
+  });
+
   it('maps insert-children to insert_children payload', async () => {
     const executeSpy = await runCommand([
       'insert-children',

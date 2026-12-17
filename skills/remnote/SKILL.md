@@ -166,6 +166,9 @@ If any precondition is missing, stop and fix setup first.
 - Add or remove real aliases without replacing the alias set:
   - `remnote-cli update <rem-id> --add-aliases "New Alias" --remove-aliases "Old Alias" --text`
   - Alias comparison is whitespace-normalized and case-sensitive; additions and removals are idempotent.
+- Highlight or unhighlight a Rem without changing its content:
+  - `remnote-cli update <rem-id> --highlight 3 --text`
+  - `remnote-cli update <rem-id> --clear-highlight --text`
 - Set document status on an existing Rem (dry-run first):
   - `remnote-cli set-document-status <rem-id> --document --text`
   - Apply after preview:

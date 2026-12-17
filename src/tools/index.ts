@@ -816,7 +816,7 @@ export const MOVE_NOTE_TOOL = {
 export const UPDATE_NOTE_TOOL = {
   name: 'remnote_update_note',
   description:
-    'Update note metadata in RemNote with an optional title change and exact additive/removal alias operations. The title supports exact Rem references as [[id:<remId>]].',
+    'Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, and optional text highlighting. The title supports exact Rem references as [[id:<remId>]].',
   inputSchema: {
     type: 'object' as const,
     properties: {
@@ -834,6 +834,10 @@ export const UPDATE_NOTE_TOOL = {
         type: 'array',
         items: { type: 'string' },
         description: 'Aliases to remove by exact whitespace-normalized, case-sensitive match',
+      },
+      highlight: {
+        description:
+          'Highlight color palette ID applied to the Rem text (e.g. 3), or null to remove highlighting',
       },
     },
     required: ['remId'],
@@ -1560,6 +1564,7 @@ export function registerAllTools(
               'Need tabular/structured data from an Advanced Table? Use remnote_read_table with either tableTitle or tableRemId. Use propertyFilter to limit columns for large tables.',
               'Need a human-readable summary? Switch to contentMode="markdown" on search/read results.',
               'Need to rename a note or add/remove real aliases? Use remnote_update_note with remId plus title and/or addAliases/removeAliases; use [[id:<remId>]] inside the title for exact inline Rem references.',
+              'Need to highlight or unhighlight a Rem without changing its content? Use remnote_update_note with remId plus highlight (palette ID, e.g. 3) to apply, or highlight: null to clear.',
               'Need to create a note? Use remnote_create_note; pass aliases for real alternate names on an explicit title/root Rem, tagRemIds for exact-ID tag assignment, [[id:<remId>]] for exact inline Rem references, and asDocument=true when the title/root Rem should be a document.',
               'Need to mark an existing Rem as a document? Use remnote_set_document_status dryRun first, include expectedOldRemType for stale-context protection, then rerun with dryRun=false after approval.',
               'Need to append to today journal? Use remnote_append_journal; pass tagRemIds when the journal entry should be tagged and [[id:<remId>]] for exact inline Rem references.',

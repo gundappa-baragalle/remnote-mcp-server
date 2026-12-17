@@ -394,7 +394,7 @@ IDs, ambiguous files, unsafe paths, unsupported formats, and files that change d
 
 ## remnote_update_note
 
-Update note metadata through title and exact additive/removal alias operations.
+Update note metadata through title, exact additive/removal alias operations, and optional text highlighting.
 
 ### Parameters
 
@@ -404,8 +404,9 @@ Update note metadata through title and exact additive/removal alias operations.
 | `title` | string | No | New title for the note |
 | `addAliases` | string[] | No | Aliases to add if not already present after whitespace normalization |
 | `removeAliases` | string[] | No | Aliases to remove by exact normalized, case-sensitive match |
+| `highlight` | string \| number \| null | No | Highlight color palette ID applied to the Rem text (e.g. `3`), or `null` to remove highlighting |
 
-At least one of `title`, `addAliases`, or `removeAliases` is required. Adding an existing alias and removing a missing
+At least one of `title`, `addAliases`, `removeAliases`, or `highlight` is required. Adding an existing alias and removing a missing
 alias are idempotent. The same normalized alias cannot appear in both operations.
 
 **Notes:**

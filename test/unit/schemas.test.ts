@@ -308,8 +308,13 @@ describe('UpdateNoteSchema', () => {
 
   it('should reject missing update operations', () => {
     expect(() => UpdateNoteSchema.parse({ remId: 'rem-456' })).toThrow(
-      'remnote_update_note requires title, addAliases, or removeAliases'
+      'remnote_update_note requires title, addAliases, removeAliases, or highlight'
     );
+  });
+
+  it('should accept highlight-only updates', () => {
+    expect(UpdateNoteSchema.parse({ remId: 'rem-456', highlight: 3 }).highlight).toBe(3);
+    expect(UpdateNoteSchema.parse({ remId: 'rem-456', highlight: null }).highlight).toBeNull();
   });
 
   it('should reject overlapping normalized alias operations', () => {

@@ -14,6 +14,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Add optional `aliasId` to `remnote_set_property` `rem_reference` values (and `--rem-reference-alias-id` on
   `remnote-cli set-property`) so properties can reference a specific alias of a Rem instead of its primary name;
   the bridge verifies the alias belongs to the referenced Rem.
+- Add optional `highlight` to `remnote_update_note` (and `--highlight`/`--clear-highlight` on
+  `remnote-cli update`) to apply or remove text highlighting by palette ID without changing Rem content.
 
 ### Changed
 

@@ -46,7 +46,7 @@
     },
     {
       "name": "remnote_update_note",
-      "description": "Update note metadata in RemNote with an optional title change and exact additive/removal alias operations. The title supports exact Rem references as [[id:<remId>]]."
+      "description": "Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, and optional text highlighting. The title supports exact Rem references as [[id:<remId>]]."
     },
     {
       "name": "remnote_set_document_status",

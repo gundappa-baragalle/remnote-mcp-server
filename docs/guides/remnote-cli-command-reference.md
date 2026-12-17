@@ -291,6 +291,8 @@ remnote-cli update <rem-id> [options]
 | `--title <text>`             | none    | Replace title/headline; supports `[[id:<remId>]]`             |
 | `--add-aliases <text...>`    | none    | Add real aliases if not already present                       |
 | `--remove-aliases <text...>` | none    | Remove aliases by exact whitespace-normalized, case-sensitive match |
+| `--highlight <color>`        | none    | Highlight color palette ID applied to the Rem text (e.g. `3`)         |
+| `--clear-highlight`          | false   | Remove highlighting from the Rem text                                 |
 
 At least one update option is required. Alias additions/removals are idempotent, and the same normalized alias cannot
 be requested in both operations.

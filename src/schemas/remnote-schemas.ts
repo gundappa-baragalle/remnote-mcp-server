@@ -246,17 +246,24 @@ export const UpdateNoteSchema = z
       .describe('New title (markdown supported, including exact references as [[id:<remId>]])'),
     addAliases: AliasArraySchema.describe('Aliases to add if not already present'),
     removeAliases: AliasArraySchema.describe('Aliases to remove by exact normalized match'),
+    highlight: z
+      .union([z.string().min(1), z.number(), z.null()])
+      .optional()
+      .describe(
+        'Highlight color palette ID applied to the Rem text (e.g. 3), or null to remove highlighting'
+      ),
   })
   .strict()
   .superRefine((value, ctx) => {
     if (
       value.title === undefined &&
       (value.addAliases?.length ?? 0) === 0 &&
-      (value.removeAliases?.length ?? 0) === 0
+      (value.removeAliases?.length ?? 0) === 0 &&
+      value.highlight === undefined
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'remnote_update_note requires title, addAliases, or removeAliases',
+        message: 'remnote_update_note requires title, addAliases, removeAliases, or highlight',
       });
     }
 
