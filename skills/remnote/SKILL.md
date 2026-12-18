@@ -65,8 +65,10 @@ If any precondition is missing, stop and fix setup first.
 
 - Default to read-only flows: `status`, `search`, `search-by-tag`, `read`, `read-table`.
 - Do not run mutating commands by default.
-- For writes (`create`, `update`, `set-document-status`, `insert-children`, `replace-children`, `update-tags`,
-  `set-property`, `journal`), require the exact phrase `confirm write` from the user in the same turn.
+- For writes (`create`, `update`, `set-document-status`, `set-rem-features`, `insert-children`, `replace-children`,
+  `update-tags`, `set-property`, `journal`, `delete-note`), require the exact phrase `confirm write` from the user in
+  the same turn. `delete-note` additionally requires the previewed descendant count and explicit user approval of the
+  exact target.
 - If `confirm write` is not present, ask for confirmation and do not execute writes.
 
 ## Command Invocation Rule (critical)
@@ -89,6 +91,24 @@ If any precondition is missing, stop and fix setup first.
 - Use `[[id:<remId>]]` inside markdown-capable write text when an inline reference must target an exact existing Rem ID.
 - `-` (stdin) is supported but discouraged by default in OpenClaw flows because command context can be less explicit.
 
+## Flashcard Authoring Quality & Paste Validation
+
+When generating or reviewing flashcard markdown, apply the card-quality gates in
+`references/card-quality.md` before writing: source fidelity, atomicity (one direction = one gradable target),
+specific stems, minimal gradable answers, cross-type de-duplication, hint non-leakage, and naming/metadata rules.
+
+Validate candidate markdown before pasting or writing flashcards:
+
+- Paste-mode text: `python3 skills/remnote/scripts/check_remnote_text.py /tmp/cards.md`
+- MCP direct-write markdown: `python3 skills/remnote/scripts/check_remnote_text.py /tmp/cards.md --mcp`
+  (allows exact `[[id:<remId>]]` references and `/extra` + `/hint` child lines)
+- Add `--json` for machine-readable counts (card-producing Rems, review directions, cloze occlusions, issues) and
+  `--strict` to treat warnings as failures (`python3 ... --json --strict`).
+
+Fix every `ERROR` (and review `WARNING`s) before writing. In MCP direct-write markdown (`create`,
+`insert-children`, `replace-children`), lines starting with `/extra` become Extra Card Detail powerups and `/hint`
+child lines under a card become card hints; paste mode does not interpret those editor tokens.
+
 ## Compatibility Check (mandatory before real work)
 
 1. Check MCP server and bridge connectivity:
@@ -97,7 +117,8 @@ If any precondition is missing, stop and fix setup first.
    - active plugin version
    - CLI version
    - `version_warning` (if present)
-   - write-policy flags: `acceptWriteOperations`, `acceptReplaceOperation`
+   - write-policy flags: `acceptWriteOperations`, `acceptReplaceOperation`, `acceptDeleteOperation`
+   - `powerupRemIds` (built-in powerup code to exact Rem ID map for `update-tags`)
 3. RemNote-open-first / server-starts-later is supported:
    - the bridge should retry in the background
    - the sidebar panel is optional and mainly useful for monitoring, manual reconnect, and wake-up triggers
@@ -179,6 +200,18 @@ If any precondition is missing, stop and fix setup first.
   - `remnote-cli insert-children <parent-rem-id> --content-file /tmp/children.md --position before --sibling-rem-id <rem-id> --text`
 - Update tags by exact tag Rem ID:
   - `remnote-cli update-tags <rem-id> --add-tag-ids <tag-rem-id> --remove-tag-ids <tag-rem-id> --text`
+  - Built-in powerup Rem IDs (from `status.powerupRemIds`: `x`, `t`, `cd`, `at`) are applied as powerups; for Extra
+    Card Detail/Todo/Code prefer `set-rem-features`.
+- Set controlled powerup/quote/list features:
+  - `remnote-cli set-rem-features <rem-id> --extra-card-detail --todo-status finished --text`
+  - `remnote-cli set-rem-features <rem-id> --quote --code-language typescript --text`
+  - Clear with `--no-extra-card-detail`, `--todo-status clear`, `--clear-code`, `--clear-template`.
+  - In markdown content for `create`/`insert-children`/`replace-children`, lines starting with `/extra` become Extra
+    Card Detail powerups and `/hint` lines under a card become card hints.
+- Delete a Rem and its descendants (permanent, dry-run first; requires bridge delete setting):
+  - Preview: `remnote-cli delete-note <rem-id> --text`
+  - Apply only after user approval, with the previewed count:
+    `remnote-cli delete-note <rem-id> --apply --expected-title "<title>" --expected-descendant-count <n> --text`
 - Set or clear a tag/table property value by exact IDs:
   - `remnote-cli set-property <rem-id> --tag-id <tag-rem-id> --property-id <property-rem-id> --value "People" --text`
   - `remnote-cli set-property <rem-id> --tag-id <tag-rem-id> --property-id <property-rem-id> --rem-reference-id <option-rem-id> --text`
@@ -204,6 +237,10 @@ If any precondition is missing, stop and fix setup first.
   - Quote text values with spaces or special characters, and use explicit empty-value syntax like `--title=""` to avoid
     argument shifting.
   - Use `set-document-status` dry-run first and include `--expected-old-rem-type` when applying from a prior read.
+  - Use `delete-note` dry-run first and include `--expected-title` and `--expected-descendant-count` when applying;
+    deletion is permanent (no trash) and removes all descendants.
+  - If a write times out, the result in RemNote is unknown — the write may still have completed. Verify with `read`
+    before retrying; never blindly retry writes.
 
 ## Failure Handling
 
