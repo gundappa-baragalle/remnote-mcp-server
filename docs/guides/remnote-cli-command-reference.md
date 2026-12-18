@@ -15,9 +15,10 @@ remnote-mcp-server
 ```
 
 Bridge actions (`create`, `search`, `search-by-tag`, `read`, `get-media`, `list-children`, `move-note`, `delete-note`,
-`set-rem-features`, `update`, `set-document-status`, `insert-children`, `replace-children`, `update-tags`,
-`set-property`, `journal`, `read-table`, `status`) also require RemNote with the RemNote Automation Bridge plugin
-connected to that MCP server.
+`set-rem-features`, `create-table`, `create-table-row`, `manage-portal`, `create-link-rem`, `query-cards`,
+`set-rich-text`, `set-image-size`, `set-font-size`, `add-source`, `update`, `set-document-status`, `insert-children`,
+`replace-children`, `update-tags`, `set-property`, `journal`, `read-table`, `status`) also require RemNote with the
+RemNote Automation Bridge plugin connected to that MCP server.
 
 ## Global Options
 
@@ -422,6 +423,143 @@ remnote-cli set-rem-features <rem-id> --no-extra-card-detail --clear-code --clea
 | `--list-item` / `--no-list-item` | unset | Set/clear the list-item flag         |
 | `--template-rem-id <id>`      | none    | Template Rem to apply                |
 | `--clear-template`            | false   | Remove the applied template          |
+
+## create-table
+
+Create an Advanced Table: a tag Rem, the table Rem, and property columns. Requested column types are reported via
+`typeApplied` (RemNote assigns the actual property type).
+
+```bash
+remnote-cli create-table "Projects" --column Status:text --column Score:number --parent-id <parent-rem-id>
+```
+
+| Option              | Default | Description                                            |
+| ------------------- | ------- | ------------------------------------------------------ |
+| `--parent-id <id>`  | none    | Optional parent Rem ID                                 |
+| `--column <spec>`   | none    | `name` or `name:type`; repeat the option per column    |
+
+## create-table-row
+
+Create a row Rem tagged with an Advanced Table, optionally with initial property values keyed by property Rem ID.
+
+```bash
+remnote-cli create-table-row <table-rem-id> --title "Row One" --values-json '{"<property-rem-id>":{"kind":"text","text":"Active"}}'
+remnote-cli create-table-row <table-rem-id> --title "Row Two" --values-file values.json
+```
+
+| Option                   | Default | Description                                              |
+| ------------------------ | ------- | -------------------------------------------------------- |
+| `--title <text>`         | none    | Row title (required)                                     |
+| `--parent-id <id>`       | none    | Optional parent Rem ID for the row                       |
+| `--values-json <json>`   | none    | Initial property values JSON keyed by property Rem ID    |
+| `--values-file <path>`   | none    | Read initial property values JSON from a file (`-` stdin) |
+
+## manage-portal
+
+Create a portal, add/remove Rems in it, or read its included Rems without reparenting them. `read` works without write
+operations.
+
+```bash
+remnote-cli manage-portal --operation create --title "Reading"
+remnote-cli manage-portal --operation add --portal-id <portal-rem-id> --rem-id <rem-id>
+remnote-cli manage-portal --operation read --portal-id <portal-rem-id>
+```
+
+| Option                | Default | Description                                        |
+| --------------------- | ------- | -------------------------------------------------- |
+| `--operation <op>`    | none    | `create`, `add`, `remove`, or `read` (required)    |
+| `--portal-id <id>`    | none    | Portal Rem ID (required unless `create`)           |
+| `--rem-id <id>`       | none    | Rem to include/exclude (required for add/remove)   |
+| `--title <text>`      | none    | Optional portal title for `create`                 |
+| `--parent-id <id>`    | none    | Optional parent Rem ID for `create`                |
+
+## create-link-rem
+
+Create an external link Rem from an http(s) URL, with optional Title powerup text and parent.
+
+```bash
+remnote-cli create-link-rem https://example.com --title "Example" --parent-id <parent-rem-id>
+```
+
+| Option             | Default | Description                 |
+| ------------------ | ------- | --------------------------- |
+| `--title <text>`   | none    | Optional link Title text    |
+| `--parent-id <id>` | none    | Optional parent Rem ID      |
+
+## query-cards
+
+Read-only flashcard inspection under a root Rem or directly tagged Rems of a tag. Never grades cards.
+
+```bash
+remnote-cli query-cards --root-id <root-rem-id> --study reviewed --fields remId,title,study --limit 25
+remnote-cli query-cards --tag-id <tag-rem-id> --mark extra --text
+remnote-cli query-cards --cursor <cursor> --limit 50
+```
+
+| Option                | Default | Description                                                                                   |
+| --------------------- | ------- | --------------------------------------------------------------------------------------------- |
+| `--root-id <id>`      | none    | Root Rem ID to traverse                                                                       |
+| `--tag-id <id>`       | none    | Query Rems directly tagged with this tag Rem ID                                               |
+| `--scope <scope>`     | `tree`  | `tree`, `children`, or `self`                                                                 |
+| `--study <state>`     | none    | `reviewed`, `new`, `mixed`, or `unknown`                                                      |
+| `--mark <mark>`       | none    | `extra`, `legacy`, `answer`, `disabled`, `multipleChoice`, `typeAnswer`, `list`, `autoSort`   |
+| `--contains <text>`   | none    | Case-insensitive substring filter on the title                                                |
+| `--fields <list>`     | default set | Comma-separated fields: `remId`, `title`, `headline`, `back`, `cardDirection`, `study`, `cards`, `history`, `marks`, `tags`, `path`, `document`, `remType` |
+| `--limit <n>`         | `50`    | Maximum results per page (1-150)                                                              |
+| `--cursor <cursor>`   | none    | Opaque cursor from a previous page (pass only `--cursor` and `--limit`)                       |
+
+## set-rich-text
+
+Replace a non-card Rem's text with validated raw rich-text JSON elements: strings (may contain `\n`) and formatted text
+elements with `b`/`l`/`u`/`code`/`sup`/`sub`/`h`/`tc`/`url`/`language`. Refuses Rems holding flashcard data.
+
+```bash
+remnote-cli set-rich-text <rem-id> --rich-text-json '["plain ",{"i":"m","text":"bold","b":true}]'
+remnote-cli set-rich-text <rem-id> --rich-text-file rich-text.json
+```
+
+| Option                   | Default | Description                                                    |
+| ------------------------ | ------- | -------------------------------------------------------------- |
+| `--rich-text-json <json>`| none    | Raw rich-text elements as JSON                                 |
+| `--rich-text-file <path>`| none    | Read raw rich-text elements JSON from a file (`-` for stdin)   |
+
+## set-image-size
+
+Set image display geometry for one Rem field or assign widths to descendant images.
+
+```bash
+remnote-cli set-image-size <rem-id> --width 300 --height 200 --field backText
+remnote-cli set-image-size <root-rem-id> --scope descendants --widths 250,350
+```
+
+| Option             | Default | Description                                                       |
+| ------------------ | ------- | ----------------------------------------------------------------- |
+| `--scope <scope>`  | `rem`   | `rem` (one field) or `descendants` (widths in document order)     |
+| `--field <field>`  | `text`  | `text` or `backText` for scope `rem`                              |
+| `--width <n>`      | none    | Display width for scope `rem`                                     |
+| `--height <n>`     | none    | Optional display height for scope `rem` (default: proportional)   |
+| `--widths <list>`  | none    | Comma-separated widths for scope `descendants`                    |
+
+## set-font-size
+
+Set or clear a Rem's heading font size.
+
+```bash
+remnote-cli set-font-size <rem-id> --size H2
+remnote-cli set-font-size <rem-id> --size clear
+```
+
+| Option           | Default | Description                          |
+| ---------------- | ------- | ------------------------------------ |
+| `--size <size>`  | none    | `H1`, `H2`, `H3`, or `clear` (required) |
+
+## add-source
+
+Add an existing Rem (e.g. a PDF) as a source of another Rem.
+
+```bash
+remnote-cli add-source <rem-id> <source-rem-id>
+```
 
 ## replace-children
 

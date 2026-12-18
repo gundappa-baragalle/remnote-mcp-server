@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "remnote-local",
   "display_name": "RemNote Local",
-  "version": "0.18.1",
+  "version": "0.19.0",
   "description": "Use a locally running RemNote MCP Server from Claude Desktop or Cowork without a public HTTPS tunnel.",
   "long_description": "RemNote Local is a Claude Desktop extension that exposes RemNote MCP tools over stdio and forwards calls to a local remnote-mcp-server Streamable HTTP endpoint. It can also be used by Claude Cowork in Claude Desktop when desktop extensions are enabled. Start remnote-mcp-server and keep the RemNote Automation Bridge plugin connected before using the tools.",
   "author": { "name": "Robert Spiegel", "email": "nightingale7@gmail.com" },
@@ -46,7 +46,7 @@
     },
     {
       "name": "remnote_update_note",
-      "description": "Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, and optional text highlighting. The title supports exact Rem references as [[id:<remId>]]."
+      "description": "Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, optional text highlighting, typed rich text front/back composition, or merging another Rem into this one. The title supports exact Rem references as [[id:<remId>]]."
     },
     {
       "name": "remnote_set_document_status",
@@ -83,6 +83,42 @@
     {
       "name": "remnote_append_journal",
       "description": "Append content to today's daily document in RemNote with optional exact tag Rem IDs. Recommended preflight once per session: remnote_status."
+    },
+    {
+      "name": "remnote_create_table",
+      "description": "Create an Advanced Table: a tag/table Rem, a portal table view, and property columns. tableRemId is the canonical table Rem ID for remnote_create_table_row and remnote_read_table; tablePortalRemId is the portal view Rem. Requested column types are reported via typeApplied (RemNote assigns the actual property type). Requires write operations."
+    },
+    {
+      "name": "remnote_create_table_row",
+      "description": "Create a row Rem tagged with an Advanced Table, with optional initial property values keyed by exact property Rem ID. Property IDs are validated against the table."
+    },
+    {
+      "name": "remnote_manage_portal",
+      "description": "Create a portal, add or remove a Rem from a portal, or read a portal's directly included Rems without changing their hierarchy. read works without write operations; other operations require writes."
+    },
+    {
+      "name": "remnote_create_link_rem",
+      "description": "Create a RemNote external link Rem from an http(s) URL, with an optional Title powerup text and parent."
+    },
+    {
+      "name": "remnote_query_cards",
+      "description": "Inspect flashcards under a root Rem (or directly tagged Rems of a tag): card IDs/types, repetition histories, due/last/wrong timestamps, derived study states (reviewed/new/mixed/unknown), real-vs-legacy Extra Card Detail marks, and field selection with cursor paging. Read-only; never grades cards."
+    },
+    {
+      "name": "remnote_set_rich_text",
+      "description": "Replace a non-card Rem's text with validated raw rich-text elements: plain strings (may contain newlines for multi-line Rems) and formatted text elements { i:\"m\", text, b/l/u/code/sup/sub/h/tc/url/language }. Refuses Rems holding flashcard data (back text, cloze, occlusion)."
+    },
+    {
+      "name": "remnote_set_image_size",
+      "description": "Set image display geometry: scope \"rem\" resizes images in one Rem's text or backText field (width + optional height; proportional height when omitted); scope \"descendants\" assigns widths in document order to descendants whose first image has no width yet, skipping card-data Rems."
+    },
+    {
+      "name": "remnote_set_font_size",
+      "description": "Set or clear a Rem's heading font size (H1/H2/H3, or null to clear)."
+    },
+    {
+      "name": "remnote_add_source",
+      "description": "Add an existing Rem (e.g. a PDF or URL Rem) as a source of another Rem and return the current source list."
     },
     {
       "name": "remnote_get_playbook",

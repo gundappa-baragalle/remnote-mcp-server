@@ -247,6 +247,45 @@ export const MoveNoteSchema = z
     }
   });
 
+export const RichTextTokenSchema = z
+  .discriminatedUnion('type', [
+    z
+      .object({
+        type: z.literal('text'),
+        value: z.string().describe('Plain text (may contain newlines)'),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('rem'),
+        remId: z.string().min(1).describe('Exact Rem ID to reference inline'),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('image'),
+        url: z.string().min(1).describe('http(s) image URL'),
+        width: z.number().positive().optional(),
+        height: z.number().positive().optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('link'),
+        url: z.string().min(1).describe('http(s) link URL'),
+        value: z.string().optional().describe('Visible link text (defaults to the URL)'),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('code'),
+        value: z.string(),
+        language: z.string().min(1).optional().describe('Code language (default: text)'),
+      })
+      .strict(),
+  ])
+  .describe('Typed rich text token for update_note.richText/richTextBack');
+
 export const UpdateNoteSchema = z
   .object({
     remId: z.string().describe('The Rem ID to update'),
@@ -262,6 +301,25 @@ export const UpdateNoteSchema = z
       .describe(
         'Highlight color palette ID applied to the Rem text (e.g. 3), or null to remove highlighting'
       ),
+    mergeFromRemId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        'Merge this source Rem into the target Rem (keeps the source name as an alias); source and target must differ'
+      ),
+    richText: z
+      .array(RichTextTokenSchema)
+      .min(1)
+      .optional()
+      .describe(
+        'Set the front text from typed tokens (text, exact Rem reference, http(s) image with optional size, http(s) link, code). Cannot be combined with title'
+      ),
+    richTextBack: z
+      .array(RichTextTokenSchema)
+      .min(1)
+      .optional()
+      .describe('Set the back text (flashcard answer side) from typed tokens'),
     timeoutMs: TimeoutMsSchema,
   })
   .strict()
@@ -270,11 +328,23 @@ export const UpdateNoteSchema = z
       value.title === undefined &&
       (value.addAliases?.length ?? 0) === 0 &&
       (value.removeAliases?.length ?? 0) === 0 &&
-      value.highlight === undefined
+      value.highlight === undefined &&
+      value.mergeFromRemId === undefined &&
+      value.richText === undefined &&
+      value.richTextBack === undefined
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'remnote_update_note requires title, addAliases, removeAliases, or highlight',
+        message:
+          'remnote_update_note requires title, addAliases, removeAliases, or highlight (or mergeFromRemId, richText, richTextBack)',
+      });
+    }
+
+    if (value.title !== undefined && value.richText !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'richText and title cannot be used together',
+        path: ['richText'],
       });
     }
 
@@ -510,3 +580,288 @@ export const SetRemFeaturesSchema = z
       });
     }
   });
+
+export const CreateTableSchema = z
+  .object({
+    title: z.string().min(1).describe('Table title'),
+    parentRemId: z.string().min(1).optional().describe('Optional parent Rem ID'),
+    columns: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1).describe('Column/property name'),
+            type: z
+              .string()
+              .optional()
+              .describe(
+                'Requested column type; reported via typeApplied because RemNote assigns the actual property type'
+              ),
+          })
+          .strict()
+      )
+      .min(1)
+      .describe('Column definitions (at least one)'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict();
+
+export const CreateTableRowSchema = z
+  .object({
+    tableRemId: z.string().min(1).describe('Table Rem ID (from remnote_create_table)'),
+    title: z.string().min(1).describe('Row title'),
+    parentRemId: z.string().min(1).optional().describe('Optional parent Rem ID for the row'),
+    values: z
+      .record(z.string(), SetPropertyValueSchema)
+      .optional()
+      .describe('Initial property values keyed by property Rem ID'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict();
+
+export const ManagePortalSchema = z
+  .object({
+    operation: z
+      .enum(['create', 'add', 'remove', 'read'])
+      .describe('Portal operation: create a portal, add/remove a Rem, or read included Rems'),
+    portalRemId: z.string().min(1).optional().describe('Portal Rem ID (required unless create)'),
+    remId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('Rem ID to include/exclude (required for add/remove)'),
+    title: z.string().optional().describe('Optional portal title for create'),
+    parentRemId: z.string().min(1).optional().describe('Optional parent Rem ID for create'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if ((value.operation === 'add' || value.operation === 'remove') && !value.remId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `remId is required when operation is ${value.operation}`,
+        path: ['remId'],
+      });
+    }
+    if (value.operation !== 'create' && !value.portalRemId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'portalRemId is required unless operation is create',
+        path: ['portalRemId'],
+      });
+    }
+  });
+
+export const CreateLinkRemSchema = z
+  .object({
+    url: z.string().min(1).describe('http(s) URL to create as a RemNote link Rem'),
+    title: z.string().optional().describe('Optional Title powerup text'),
+    parentRemId: z.string().min(1).optional().describe('Optional parent Rem ID'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict();
+
+export const QueryCardsSchema = z
+  .object({
+    rootRemId: z.string().min(1).optional().describe('Root Rem ID to traverse'),
+    tagRemId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('Query Rems directly tagged with this tag Rem ID (alternative to rootRemId)'),
+    scope: z
+      .enum(['tree', 'children', 'self'])
+      .optional()
+      .describe('Traversal scope under rootRemId (default: tree)'),
+    study: z
+      .enum(['reviewed', 'new', 'mixed', 'unknown'])
+      .optional()
+      .describe('Filter card Rems by derived study state'),
+    mark: z
+      .enum([
+        'extra',
+        'legacy',
+        'answer',
+        'disabled',
+        'multipleChoice',
+        'typeAnswer',
+        'list',
+        'autoSort',
+      ])
+      .optional()
+      .describe(
+        'Filter by Rem card marker: extra powerup, legacy same-name Extra tag, answer line, etc.'
+      ),
+    contains: z
+      .string()
+      .optional()
+      .describe('Case-insensitive substring filter on the rendered title'),
+    fields: z
+      .array(
+        z.enum([
+          'remId',
+          'title',
+          'headline',
+          'back',
+          'cardDirection',
+          'study',
+          'cards',
+          'history',
+          'marks',
+          'tags',
+          'path',
+          'document',
+          'remType',
+        ])
+      )
+      .min(1)
+      .optional()
+      .describe('Fields to return (default: remId, title, headline, cardDirection, study, cards)'),
+    limit: z.number().int().min(1).max(150).default(50).describe('Maximum results per page'),
+    cursor: z
+      .string()
+      .optional()
+      .describe(
+        'Opaque cursor from a previous remnote_query_cards page (pass only cursor and limit)'
+      ),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.cursor !== undefined) {
+      if (
+        value.rootRemId !== undefined ||
+        value.tagRemId !== undefined ||
+        value.scope !== undefined ||
+        value.study !== undefined ||
+        value.mark !== undefined ||
+        value.contains !== undefined ||
+        value.fields !== undefined
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'When cursor is provided, pass only cursor and optional limit',
+        });
+      }
+      return;
+    }
+    if ((value.rootRemId === undefined) === (value.tagRemId === undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'remnote_query_cards requires exactly one of rootRemId or tagRemId',
+      });
+    }
+  });
+
+const RawRichTextElementSchema = z
+  .object({
+    i: z.literal('m'),
+    text: z.string(),
+    b: z.boolean().optional(),
+    l: z.boolean().optional(),
+    u: z.boolean().optional(),
+    code: z.boolean().optional(),
+    sup: z.boolean().optional(),
+    sub: z.boolean().optional(),
+    h: z.union([z.string(), z.number()]).optional(),
+    tc: z.union([z.string(), z.number()]).optional(),
+    url: z.string().optional(),
+    language: z.string().optional(),
+  })
+  .strict();
+
+export const SetRichTextSchema = z
+  .object({
+    remId: z
+      .string()
+      .min(1)
+      .describe('Rem ID whose text should be replaced (must not hold card data)'),
+    richText: z
+      .array(z.union([z.string(), RawRichTextElementSchema]))
+      .min(1)
+      .describe(
+        'Raw rich-text elements: plain strings (may contain newlines) or { i:"m", text, b/l/u/code/sup/sub/h/tc/url/language }'
+      ),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict();
+
+export const SetImageSizeSchema = z
+  .object({
+    remId: z
+      .string()
+      .min(1)
+      .describe('Rem ID (scope rem: holds the image; scope descendants: root)'),
+    scope: z
+      .enum(['rem', 'descendants'])
+      .default('rem')
+      .describe(
+        '"rem" resizes images in one field; "descendants" assigns widths in document order'
+      ),
+    field: z
+      .enum(['text', 'backText'])
+      .optional()
+      .describe('Rich-text field for scope "rem" (default: text)'),
+    width: z.number().positive().optional().describe('Display width for scope "rem"'),
+    height: z
+      .number()
+      .positive()
+      .optional()
+      .describe('Optional display height for scope "rem" (default: proportional)'),
+    widths: z
+      .array(z.number().positive())
+      .min(1)
+      .optional()
+      .describe('Widths per unsized descendant image in document order for scope "descendants"'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.scope === 'descendants') {
+      if (value.widths === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'widths is required when scope is descendants',
+          path: ['widths'],
+        });
+      }
+      if (value.width !== undefined || value.height !== undefined || value.field !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'scope "descendants" accepts widths only; do not pass field, width, or height',
+        });
+      }
+      return;
+    }
+    if (value.width === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'width is required when scope is rem',
+        path: ['width'],
+      });
+    }
+    if (value.widths !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'widths is only valid with scope "descendants"',
+        path: ['widths'],
+      });
+    }
+  });
+
+export const SetFontSizeSchema = z
+  .object({
+    remId: z.string().min(1).describe('Rem ID whose heading size should change'),
+    size: z
+      .union([z.enum(['H1', 'H2', 'H3']), z.null()])
+      .describe('Heading size H1/H2/H3, or null to clear'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict();
+
+export const AddSourceSchema = z
+  .object({
+    remId: z.string().min(1).describe('Rem ID that should receive the source'),
+    sourceRemId: z.string().min(1).describe('Existing Rem ID to add as a source (e.g. a PDF Rem)'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict();

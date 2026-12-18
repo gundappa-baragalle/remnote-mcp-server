@@ -505,14 +505,14 @@ describe('Tool Registration', () => {
     expect(mockServer.hasHandler(ListToolsRequestSchema)).toBe(true);
   });
 
-  it('should return all 19 tools in list', async () => {
+  it('should return all 28 tools in list', async () => {
     registerAllTools(mockServer as never, mockWsServer as never, createMockLogger());
 
     const result = (await mockServer.callHandler(ListToolsRequestSchema, {})) as {
       tools: unknown[];
     };
 
-    expect(result.tools).toHaveLength(19);
+    expect(result.tools).toHaveLength(28);
   });
 
   it('should advertise timeoutMs on bridge-backed tool inputs only', () => {
@@ -547,6 +547,15 @@ describe('Tool Registration', () => {
     expect(names).toContain('remnote_update_tags');
     expect(names).toContain('remnote_delete_note');
     expect(names).toContain('remnote_set_rem_features');
+    expect(names).toContain('remnote_create_table');
+    expect(names).toContain('remnote_create_table_row');
+    expect(names).toContain('remnote_manage_portal');
+    expect(names).toContain('remnote_create_link_rem');
+    expect(names).toContain('remnote_query_cards');
+    expect(names).toContain('remnote_set_rich_text');
+    expect(names).toContain('remnote_set_image_size');
+    expect(names).toContain('remnote_set_font_size');
+    expect(names).toContain('remnote_add_source');
     expect(names).toContain('remnote_set_property');
     expect(names).toContain('remnote_append_journal');
     expect(names).toContain('remnote_get_playbook');
@@ -1515,7 +1524,7 @@ describe('Tool Handlers - get_playbook', () => {
       params: { name: 'remnote_get_playbook', arguments: {} },
     })) as ToolSuccessResult;
 
-    expect(result.structuredContent?.playbookVersion).toBe('1.10.0');
+    expect(result.structuredContent?.playbookVersion).toBe('1.11.0');
     expect(Array.isArray(result.structuredContent?.decisionTree)).toBe(true);
     expect((result.structuredContent?.decisionTree as unknown[])?.length).toBeGreaterThan(0);
     expect(result.structuredContent?.decisionTree).toContain(
@@ -1806,5 +1815,221 @@ describe('Tool Handlers - delete_note and set_rem_features', () => {
       { remId: 'rem-456', title: 'New' },
       45000
     );
+  });
+});
+
+describe('Tool Handlers - P1 capabilities', () => {
+  let mockServer: MockMCPServer;
+  let mockWsServer: { sendRequest: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    mockServer = new MockMCPServer();
+    mockWsServer = {
+      sendRequest: vi.fn().mockResolvedValue({ ok: true }),
+    };
+    registerAllTools(mockServer as never, mockWsServer as never, createMockLogger() as never);
+  });
+
+  it('should dispatch create_table, create_table_row, manage_portal, and create_link_rem', async () => {
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_create_table',
+        arguments: { title: 'Projects', columns: [{ name: 'Status', type: 'text' }] },
+      },
+    });
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_create_table_row',
+        arguments: {
+          tableRemId: 'table-1',
+          title: 'Row One',
+          values: { 'prop-1': { kind: 'text', text: 'Active' } },
+        },
+      },
+    });
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_manage_portal',
+        arguments: { operation: 'create', title: 'Portal', parentRemId: 'parent-1' },
+      },
+    });
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_create_link_rem',
+        arguments: { url: 'https://example.com', title: 'Example', parentRemId: 'parent-1' },
+      },
+    });
+
+    expect(mockWsServer.sendRequest).toHaveBeenNthCalledWith(1, 'create_table', {
+      title: 'Projects',
+      columns: [{ name: 'Status', type: 'text' }],
+    });
+    expect(mockWsServer.sendRequest).toHaveBeenNthCalledWith(2, 'create_table_row', {
+      tableRemId: 'table-1',
+      title: 'Row One',
+      values: { 'prop-1': { kind: 'text', text: 'Active' } },
+    });
+    expect(mockWsServer.sendRequest).toHaveBeenNthCalledWith(3, 'manage_portal', {
+      operation: 'create',
+      title: 'Portal',
+      parentRemId: 'parent-1',
+    });
+    expect(mockWsServer.sendRequest).toHaveBeenNthCalledWith(4, 'create_link_rem', {
+      url: 'https://example.com',
+      title: 'Example',
+      parentRemId: 'parent-1',
+    });
+  });
+
+  it('should dispatch query_cards with defaults and pass timeoutMs as the request timeout', async () => {
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_query_cards',
+        arguments: {
+          rootRemId: 'root-1',
+          study: 'reviewed',
+          fields: ['remId', 'title', 'study'],
+          timeoutMs: 45000,
+        },
+      },
+    });
+
+    expect(mockWsServer.sendRequest).toHaveBeenCalledWith(
+      'query_cards',
+      {
+        rootRemId: 'root-1',
+        study: 'reviewed',
+        fields: ['remId', 'title', 'study'],
+        limit: 50,
+      },
+      45000
+    );
+  });
+
+  it('should reject query_cards without exactly one of rootRemId or tagRemId', async () => {
+    const result = (await mockServer.callHandler(CallToolRequestSchema, {
+      params: { name: 'remnote_query_cards', arguments: {} },
+    })) as ToolSuccessResult;
+
+    expect(result.isError).toBe(true);
+    expect(mockWsServer.sendRequest).not.toHaveBeenCalled();
+  });
+
+  it('should dispatch set_rich_text, set_image_size, set_font_size, and add_source', async () => {
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_set_rich_text',
+        arguments: {
+          remId: 'rem-1',
+          richText: ['plain ', { i: 'm', text: 'bold', b: true }],
+        },
+      },
+    });
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_set_image_size',
+        arguments: { remId: 'rem-1', width: 300 },
+      },
+    });
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_set_font_size',
+        arguments: { remId: 'rem-1', size: 'H2' },
+      },
+    });
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_add_source',
+        arguments: { remId: 'rem-1', sourceRemId: 'pdf-1' },
+      },
+    });
+
+    expect(mockWsServer.sendRequest).toHaveBeenNthCalledWith(1, 'set_rich_text', {
+      remId: 'rem-1',
+      richText: ['plain ', { i: 'm', text: 'bold', b: true }],
+    });
+    expect(mockWsServer.sendRequest).toHaveBeenNthCalledWith(2, 'set_image_size', {
+      remId: 'rem-1',
+      scope: 'rem',
+      width: 300,
+    });
+    expect(mockWsServer.sendRequest).toHaveBeenNthCalledWith(3, 'set_font_size', {
+      remId: 'rem-1',
+      size: 'H2',
+    });
+    expect(mockWsServer.sendRequest).toHaveBeenNthCalledWith(4, 'add_source', {
+      remId: 'rem-1',
+      sourceRemId: 'pdf-1',
+    });
+  });
+
+  it('should reject invalid image size scope combinations and invalid rich text elements', async () => {
+    const badImage = (await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_set_image_size',
+        arguments: { remId: 'rem-1', scope: 'descendants' },
+      },
+    })) as ToolSuccessResult;
+    expect(badImage.isError).toBe(true);
+
+    const badRichText = (await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_set_rich_text',
+        arguments: { remId: 'rem-1', richText: [{ i: 'm', text: 'x', cId: 'not-allowed' }] },
+      },
+    })) as ToolSuccessResult;
+    expect(badRichText.isError).toBe(true);
+    expect(mockWsServer.sendRequest).not.toHaveBeenCalled();
+  });
+
+  it('should dispatch update_note richText tokens and mergeFromRemId', async () => {
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_update_note',
+        arguments: {
+          remId: 'rem-1',
+          richText: [
+            { type: 'text', value: 'See ' },
+            { type: 'rem', remId: 'target-1' },
+          ],
+          richTextBack: [{ type: 'text', value: 'Answer' }],
+        },
+      },
+    });
+    expect(mockWsServer.sendRequest).toHaveBeenLastCalledWith('update_note', {
+      remId: 'rem-1',
+      richText: [
+        { type: 'text', value: 'See ' },
+        { type: 'rem', remId: 'target-1' },
+      ],
+      richTextBack: [{ type: 'text', value: 'Answer' }],
+    });
+
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_update_note',
+        arguments: { remId: 'rem-1', mergeFromRemId: 'source-1' },
+      },
+    });
+    expect(mockWsServer.sendRequest).toHaveBeenLastCalledWith('update_note', {
+      remId: 'rem-1',
+      mergeFromRemId: 'source-1',
+    });
+  });
+
+  it('should reject update_note combining title and richText', async () => {
+    const result = (await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_update_note',
+        arguments: {
+          remId: 'rem-1',
+          title: 'Title',
+          richText: [{ type: 'text', value: 'x' }],
+        },
+      },
+    })) as ToolSuccessResult;
+
+    expect(result.isError).toBe(true);
+    expect(mockWsServer.sendRequest).not.toHaveBeenCalled();
   });
 });

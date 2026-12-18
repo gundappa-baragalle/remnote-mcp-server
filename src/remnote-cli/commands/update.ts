@@ -3,13 +3,43 @@ import { createCommandClient } from '../client/command-client.js';
 import { formatResult, formatError, type OutputFormat } from '../output/formatter.js';
 import { EXIT } from '../config.js';
 import { validateNotFlag } from './arg-utils.js';
+import { resolveOptionalInlineOrFileContent } from './content-input.js';
+
+async function resolveRichTextTokens(
+  inline: string | undefined,
+  file: string | undefined,
+  inlineFlag: string,
+  fileFlag: string,
+  label: string
+): Promise<unknown[] | undefined> {
+  const raw = await resolveOptionalInlineOrFileContent({
+    inlineText: inline,
+    filePath: file,
+    inlineFlag,
+    fileFlag,
+  });
+  if (raw === undefined) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch (error) {
+    throw new Error(
+      `${label} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
+    );
+  }
+  if (!Array.isArray(parsed)) {
+    throw new Error(`${label} must be a JSON array of rich text tokens.`);
+  }
+  return parsed;
+}
 
 export function registerUpdateCommand(program: Command): void {
   const subprogram = program.command('update <rem-id>');
   const validate = (val: string) => validateNotFlag(val, subprogram);
 
   subprogram
-    .description('Update note metadata')
+    .description('Update note metadata, rich text, or merge another Rem')
     .option('--title <text>', 'New title (supports [[id:<remId>]] references)', validate)
     .option('--add-aliases <aliases...>', 'Real aliases to add')
     .option('--remove-aliases <aliases...>', 'Real aliases to remove by normalized match')
@@ -19,6 +49,19 @@ export function registerUpdateCommand(program: Command): void {
       validate
     )
     .option('--clear-highlight', 'Remove highlighting from the Rem text')
+    .option('--merge-from-rem-id <id>', 'Merge this source Rem into the target Rem', validate)
+    .option('--rich-text-json <json>', 'Front rich text tokens as JSON array', validate)
+    .option(
+      '--rich-text-file <path>',
+      'Read front rich text tokens JSON from a file ("-" stdin)',
+      validate
+    )
+    .option('--rich-text-back-json <json>', 'Back rich text tokens as JSON array', validate)
+    .option(
+      '--rich-text-back-file <path>',
+      'Read back rich text tokens JSON from a file ("-" stdin)',
+      validate
+    )
     .action(async (remId: string, opts) => {
       const globalOpts = program.opts();
       const format: OutputFormat = globalOpts.text ? 'text' : 'json';
@@ -29,15 +72,33 @@ export function registerUpdateCommand(program: Command): void {
           throw new Error('Provide only one of --highlight or --clear-highlight for update.');
         }
 
+        const richText = await resolveRichTextTokens(
+          opts.richTextJson,
+          opts.richTextFile,
+          '--rich-text-json',
+          '--rich-text-file',
+          'Front rich text tokens'
+        );
+        const richTextBack = await resolveRichTextTokens(
+          opts.richTextBackJson,
+          opts.richTextBackFile,
+          '--rich-text-back-json',
+          '--rich-text-back-file',
+          'Back rich text tokens'
+        );
+
         if (
           opts.title === undefined &&
           (!opts.addAliases || opts.addAliases.length === 0) &&
           (!opts.removeAliases || opts.removeAliases.length === 0) &&
           opts.highlight === undefined &&
-          !opts.clearHighlight
+          !opts.clearHighlight &&
+          opts.mergeFromRemId === undefined &&
+          richText === undefined &&
+          richTextBack === undefined
         ) {
           throw new Error(
-            'Provide --title, --add-aliases, --remove-aliases, --highlight, or --clear-highlight for update. Use insert-children, replace-children, or update-tags for other writes.'
+            'Provide --title, --add-aliases, --remove-aliases, --highlight/--clear-highlight, --merge-from-rem-id, or rich text options for update. Use insert-children, replace-children, or update-tags for other writes.'
           );
         }
 
@@ -45,6 +106,9 @@ export function registerUpdateCommand(program: Command): void {
         if (opts.title !== undefined) payload.title = opts.title;
         if (opts.addAliases?.length > 0) payload.addAliases = opts.addAliases;
         if (opts.removeAliases?.length > 0) payload.removeAliases = opts.removeAliases;
+        if (opts.mergeFromRemId !== undefined) payload.mergeFromRemId = opts.mergeFromRemId;
+        if (richText !== undefined) payload.richText = richText;
+        if (richTextBack !== undefined) payload.richTextBack = richTextBack;
         if (opts.clearHighlight) {
           payload.highlight = null;
         } else if (opts.highlight !== undefined) {

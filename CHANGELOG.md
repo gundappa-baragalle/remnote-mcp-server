@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.19.0] - 2026-12-19
+
+### Added
+
+- Add `remnote_create_table`, `remnote_create_table_row`, `remnote_manage_portal`,
+  `remnote_create_link_rem`, `remnote_query_cards`, `remnote_set_rich_text`,
+  `remnote_set_image_size`, `remnote_set_font_size`, and `remnote_add_source` MCP tools
+  (28 tools total), with matching `remnote-cli` commands (`create-table`, `create-table-row`,
+  `manage-portal`, `create-link-rem`, `query-cards`, `set-rich-text`, `set-image-size`,
+  `set-font-size`, `add-source`).
+- Extend `remnote_update_note` with `mergeFromRemId` and typed `richText`/`richTextBack` token arrays
+  (text, exact Rem reference, http(s) image, http(s) link, code).
+- Protect literal `→` arrows in markdown writes and stop cloze/multiline-card hint annotations from
+  leaking into rendered titles; render http(s) `qId` inline links as markdown links.
+- Update `remnote_get_playbook` (1.11.0) with query_cards, table/portal/link, rich-text token, image
+  sizing, heading size, and source guidance; update tool/CLI references and the `remnote` skill.
+
+### Fixed
+
+- Fix `remnote_create_table` output schema and `remnote-cli create-table` text output to expose
+  `tablePortalRemId` and treat `tableRemId` as the canonical table Rem ID accepted by
+  `remnote_create_table_row` and `remnote_read_table`.
+
 ## [0.18.1] - 2026-12-19
 
 ### Added

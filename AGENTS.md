@@ -24,7 +24,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 
 ## Contract Map (Current)
 
-### External MCP Tool Surface (19)
+### External MCP Tool Surface (28)
 
 - `remnote_create_note`
 - `remnote_search`
@@ -37,6 +37,15 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote_update_note`
 - `remnote_set_document_status`
 - `remnote_set_rem_features`
+- `remnote_create_table`
+- `remnote_create_table_row`
+- `remnote_manage_portal`
+- `remnote_create_link_rem`
+- `remnote_query_cards`
+- `remnote_set_rich_text`
+- `remnote_set_image_size`
+- `remnote_set_font_size`
+- `remnote_add_source`
 - `remnote_insert_children`
 - `remnote_replace_children`
 - `remnote_update_tags`
@@ -57,6 +66,15 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote-cli move-note`
 - `remnote-cli delete-note`
 - `remnote-cli set-rem-features`
+- `remnote-cli create-table`
+- `remnote-cli create-table-row`
+- `remnote-cli manage-portal`
+- `remnote-cli create-link-rem`
+- `remnote-cli query-cards`
+- `remnote-cli set-rich-text`
+- `remnote-cli set-image-size`
+- `remnote-cli set-font-size`
+- `remnote-cli add-source`
 - `remnote-cli update`
 - `remnote-cli set-document-status`
 - `remnote-cli insert-children`
@@ -69,8 +87,10 @@ When changing action names, payloads, or response semantics, validate this repo 
 ### Bridge Action Mapping and Compatibility
 
 - Most tools map to same conceptual bridge actions (`create_note`, `search`, `search_by_tag`, `read_note`, `get_media_locator`,
-  `list_children`, `move_note`, `delete_note`, `update_note`, `set_document_status`, `set_rem_features`, `insert_children`,
-  `replace_children`, `update_tags`, `set_property`, `append_journal`, `read_table`, `get_status`).
+  `list_children`, `move_note`, `delete_note`, `update_note`, `set_document_status`, `set_rem_features`,
+  `create_table`, `create_table_row`, `manage_portal`, `create_link_rem`, `query_cards`, `set_rich_text`,
+  `set_image_size`, `set_font_size`, `add_source`, `insert_children`, `replace_children`, `update_tags`, `set_property`,
+  `append_journal`, `read_table`, `get_status`).
 - Bridge actions are serialized FIFO by the plugin (`get_status` exempt). Every bridge-backed tool accepts `timeoutMs`
   (writes default 60000 ms, reads 30000 ms, max 180000 ms); a timed-out write may still complete plugin-side, so timeout
   errors carry unknown-outcome guidance. `delete_note` additionally requires the bridge `acceptDeleteOperation` setting

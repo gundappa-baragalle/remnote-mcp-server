@@ -149,6 +149,9 @@ child lines under a card become card hints; paste mode does not interpret those 
 - Read Advanced Table by title or Rem ID:
   - `remnote-cli read-table --title "Projects"`
   - `remnote-cli read-table --rem-id <table-rem-id>`
+- Inspect flashcards (read-only; never grades cards):
+  - `remnote-cli query-cards --root-id <root-rem-id> --fields remId,title,study,cards --text`
+  - Filters: `--study reviewed|new|mixed|unknown`, `--mark extra|legacy|answer|...`, `--contains`, `--tag-id`, `--scope tree|children|self`; page with `--cursor` + `--limit` only.
 - Optional text mode: add `--text`
 
 ## Output Mode and Traversal Strategy
@@ -212,6 +215,16 @@ child lines under a card become card hints; paste mode does not interpret those 
   - Preview: `remnote-cli delete-note <rem-id> --text`
   - Apply only after user approval, with the previewed count:
     `remnote-cli delete-note <rem-id> --apply --expected-title "<title>" --expected-descendant-count <n> --text`
+- Advanced Tables and portals:
+  - Create table: `remnote-cli create-table "Projects" --column Status:text --column Score:number --text`
+  - Add row: `remnote-cli create-table-row <table-rem-id> --title "Row One" --values-json '{"<property-rem-id>":{"kind":"text","text":"Active"}}' --text`
+  - Portal: `remnote-cli manage-portal --operation create --title "Reading" --text` (then `--operation add --portal-id <id> --rem-id <id>`, or `--operation read --portal-id <id>`)
+  - External link Rem: `remnote-cli create-link-rem https://example.com --title "Example" --text`
+- Rich text, sizing, headings, and sources:
+  - Raw rich text (non-card Rems only): `remnote-cli set-rich-text <rem-id> --rich-text-file /tmp/rich-text.json --text` (JSON array of strings or `{ "i":"m", "text":"...", "b":true, ... }`)
+  - Image size: `remnote-cli set-image-size <rem-id> --width 300 --text` or `--scope descendants --widths 250,350`
+  - Heading size: `remnote-cli set-font-size <rem-id> --size H2 --text` (`--size clear` to remove)
+  - Add source: `remnote-cli add-source <rem-id> <source-rem-id> --text`
 - Set or clear a tag/table property value by exact IDs:
   - `remnote-cli set-property <rem-id> --tag-id <tag-rem-id> --property-id <property-rem-id> --value "People" --text`
   - `remnote-cli set-property <rem-id> --tag-id <tag-rem-id> --property-id <property-rem-id> --rem-reference-id <option-rem-id> --text`

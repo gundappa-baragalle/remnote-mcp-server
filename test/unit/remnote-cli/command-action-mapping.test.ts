@@ -391,6 +391,33 @@ describe('command bridge action mapping', () => {
     clearSpy.mockRestore();
   });
 
+  it('maps update merge and rich text token options to update_note payload', async () => {
+    const mergeSpy = await runCommand(['update', 'abc123', '--merge-from-rem-id', 'source456']);
+    expect(mergeSpy).toHaveBeenCalledWith('update_note', {
+      remId: 'abc123',
+      mergeFromRemId: 'source456',
+    });
+    mergeSpy.mockRestore();
+
+    const richSpy = await runCommand([
+      'update',
+      'abc123',
+      '--rich-text-json',
+      '[{"type":"text","value":"See "},{"type":"rem","remId":"target1"}]',
+      '--rich-text-back-json',
+      '[{"type":"text","value":"Answer"}]',
+    ]);
+    expect(richSpy).toHaveBeenCalledWith('update_note', {
+      remId: 'abc123',
+      richText: [
+        { type: 'text', value: 'See ' },
+        { type: 'rem', remId: 'target1' },
+      ],
+      richTextBack: [{ type: 'text', value: 'Answer' }],
+    });
+    richSpy.mockRestore();
+  });
+
   it('maps insert-children to insert_children payload', async () => {
     const executeSpy = await runCommand([
       'insert-children',
@@ -765,6 +792,161 @@ describe('command bridge action mapping', () => {
       templateRemId: null,
     });
     executeSpy.mockRestore();
+  });
+
+  it('maps create-table columns and parent to create_table', async () => {
+    const executeSpy = await runCommand([
+      'create-table',
+      'Projects',
+      '--parent-id',
+      'parent-1',
+      '--column',
+      'Status:text',
+      '--column',
+      'Score',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('create_table', {
+      title: 'Projects',
+      parentRemId: 'parent-1',
+      columns: [{ name: 'Status', type: 'text' }, { name: 'Score' }],
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps create-table-row values JSON to create_table_row', async () => {
+    const executeSpy = await runCommand([
+      'create-table-row',
+      'table-1',
+      '--title',
+      'Row One',
+      '--values-json',
+      '{"prop-1":{"kind":"text","text":"Active"}}',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('create_table_row', {
+      tableRemId: 'table-1',
+      title: 'Row One',
+      values: { 'prop-1': { kind: 'text', text: 'Active' } },
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps manage-portal options to manage_portal', async () => {
+    const executeSpy = await runCommand([
+      'manage-portal',
+      '--operation',
+      'add',
+      '--portal-id',
+      'portal-1',
+      '--rem-id',
+      'rem-1',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('manage_portal', {
+      operation: 'add',
+      portalRemId: 'portal-1',
+      remId: 'rem-1',
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps create-link-rem to create_link_rem', async () => {
+    const executeSpy = await runCommand([
+      'create-link-rem',
+      'https://example.com',
+      '--title',
+      'Example',
+      '--parent-id',
+      'parent-1',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('create_link_rem', {
+      url: 'https://example.com',
+      title: 'Example',
+      parentRemId: 'parent-1',
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps query-cards filters and fields to query_cards', async () => {
+    const executeSpy = await runCommand([
+      'query-cards',
+      '--root-id',
+      'root-1',
+      '--study',
+      'reviewed',
+      '--fields',
+      'remId,title',
+      '--limit',
+      '10',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('query_cards', {
+      rootRemId: 'root-1',
+      study: 'reviewed',
+      fields: ['remId', 'title'],
+      limit: 10,
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps set-rich-text JSON to set_rich_text', async () => {
+    const executeSpy = await runCommand([
+      'set-rich-text',
+      'rem-1',
+      '--rich-text-json',
+      '["plain ",{"i":"m","text":"bold","b":true}]',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('set_rich_text', {
+      remId: 'rem-1',
+      richText: ['plain ', { i: 'm', text: 'bold', b: true }],
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps set-image-size rem and descendant modes to set_image_size', async () => {
+    const executeSpy = await runCommand([
+      'set-image-size',
+      'rem-1',
+      '--width',
+      '300',
+      '--height',
+      '200',
+      '--field',
+      'backText',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('set_image_size', {
+      remId: 'rem-1',
+      field: 'backText',
+      width: 300,
+      height: 200,
+    });
+    executeSpy.mockRestore();
+
+    const descendantSpy = await runCommand([
+      'set-image-size',
+      'root-1',
+      '--scope',
+      'descendants',
+      '--widths',
+      '100,200',
+    ]);
+    expect(descendantSpy).toHaveBeenCalledWith('set_image_size', {
+      remId: 'root-1',
+      scope: 'descendants',
+      widths: [100, 200],
+    });
+    descendantSpy.mockRestore();
+  });
+
+  it('maps set-font-size and add-source to their bridge actions', async () => {
+    const fontSpy = await runCommand(['set-font-size', 'rem-1', '--size', 'h2']);
+    expect(fontSpy).toHaveBeenCalledWith('set_font_size', { remId: 'rem-1', size: 'H2' });
+    fontSpy.mockRestore();
+
+    const clearSpy = await runCommand(['set-font-size', 'rem-1', '--size', 'clear']);
+    expect(clearSpy).toHaveBeenCalledWith('set_font_size', { remId: 'rem-1', size: null });
+    clearSpy.mockRestore();
+
+    const sourceSpy = await runCommand(['add-source', 'rem-1', 'pdf-1']);
+    expect(sourceSpy).toHaveBeenCalledWith('add_source', { remId: 'rem-1', sourceRemId: 'pdf-1' });
+    sourceSpy.mockRestore();
   });
 
   it('maps set-document-status to dry-run set_document_status by default', async () => {
