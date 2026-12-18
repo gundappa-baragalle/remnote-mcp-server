@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.18.1] - 2026-12-19
 
 ### Added
 
@@ -16,6 +16,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the bridge verifies the alias belongs to the referenced Rem.
 - Add optional `highlight` to `remnote_update_note` (and `--highlight`/`--clear-highlight` on
   `remnote-cli update`) to apply or remove text highlighting by palette ID without changing Rem content.
+- Add guarded `remnote_delete_note` (and `remnote-cli delete-note`): dry-run by default with descendant counts,
+  `expectedTitle`/`expectedDescendantCount` confirmation, gated by the bridge `acceptDeleteOperation` setting
+  (default off) and exposed via `remnote_status` and the playbook.
+- Add `remnote_set_rem_features` (and `remnote-cli set-rem-features`) for Extra Card Detail, Todo, Code, quote/list-item,
+  and applied-template writes, with MCP/MCPB/CLI parity.
+- Expose card hints and controlled features in full views (`frontCardHint`/`backCardHint` on search/read results,
+  `features` plus `rawText`/`rawBackText` on `remnote_read_note`); markdown writes convert `/extra` lines to Extra Card
+  Detail powerups and `/hint` lines under a card to card-hint metadata.
+- Add per-call `timeoutMs` to every bridge-backed tool (writes default 60000 ms, reads 30000 ms, max 180000 ms) with
+  action-category defaults in the WebSocket server; timed-out writes now report unknown outcome with
+  verify-before-retry guidance instead of a bare timeout.
+- Add `powerupRemIds` (built-in powerup code to Rem ID map: `x`, `t`, `cd`, `at`) to `remnote_status` output for
+  exact-ID powerup tag workflows.
+- Add the flashcard paste/markdown validator `skills/remnote/scripts/check_remnote_text.py` (`--mcp`, `--json`,
+  `--strict`) and card-quality gates `skills/remnote/references/card-quality.md`, referenced from
+  `skills/remnote/SKILL.md`.
 
 ### Changed
 

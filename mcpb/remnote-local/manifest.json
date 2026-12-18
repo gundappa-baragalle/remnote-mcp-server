@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "remnote-local",
   "display_name": "RemNote Local",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "description": "Use a locally running RemNote MCP Server from Claude Desktop or Cowork without a public HTTPS tunnel.",
   "long_description": "RemNote Local is a Claude Desktop extension that exposes RemNote MCP tools over stdio and forwards calls to a local remnote-mcp-server Streamable HTTP endpoint. It can also be used by Claude Cowork in Claude Desktop when desktop extensions are enabled. Start remnote-mcp-server and keep the RemNote Automation Bridge plugin connected before using the tools.",
   "author": { "name": "Robert Spiegel", "email": "nightingale7@gmail.com" },
@@ -57,6 +57,10 @@
       "description": "Safely move an existing Rem and its subtree under a new parent. Defaults to dryRun=true; pass dryRun=false only after user approval. expectedOldParentRemId rejects stale move proposals."
     },
     {
+      "name": "remnote_delete_note",
+      "description": "Permanently delete a Rem AND ALL OF ITS DESCENDANTS (no undo, no trash). Requires acceptDeleteOperation=true in remnote_status (off by default). Defaults to dryRun=true, which reports descendantCount; pass dryRun=false only after user approval, together with expectedDescendantCount from the preview when the Rem has descendants. expectedTitle rejects stale delete proposals."
+    },
+    {
       "name": "remnote_insert_children",
       "description": "Insert new child Rems under a parent at a deterministic position without replacing existing children. Use this for tag description nodes and hierarchy maintenance."
     },
@@ -67,6 +71,10 @@
     {
       "name": "remnote_update_tags",
       "description": "Add or remove tags from a note by exact tag Rem IDs. Use this for production tagging workflows to avoid ambiguous name lookup."
+    },
+    {
+      "name": "remnote_set_rem_features",
+      "description": "Set controlled powerup/quote/list features on a Rem: Extra Card Detail, Todo status, Code language, quote/list-item flags, and applied template. Only provided fields change; at least one feature field is required. Returns the post-write feature readback."
     },
     {
       "name": "remnote_set_property",
