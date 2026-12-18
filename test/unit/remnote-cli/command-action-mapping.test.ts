@@ -375,6 +375,22 @@ describe('command bridge action mapping', () => {
     executeSpy.mockRestore();
   });
 
+  it('maps update --highlight and --clear-highlight to update_note payload', async () => {
+    const highlightSpy = await runCommand(['update', 'abc123', '--highlight', '3']);
+    expect(highlightSpy).toHaveBeenCalledWith('update_note', {
+      remId: 'abc123',
+      highlight: 3,
+    });
+    highlightSpy.mockRestore();
+
+    const clearSpy = await runCommand(['update', 'abc123', '--clear-highlight']);
+    expect(clearSpy).toHaveBeenCalledWith('update_note', {
+      remId: 'abc123',
+      highlight: null,
+    });
+    clearSpy.mockRestore();
+  });
+
   it('maps insert-children to insert_children payload', async () => {
     const executeSpy = await runCommand([
       'insert-children',
@@ -482,6 +498,28 @@ describe('command bridge action mapping', () => {
       tagRemId: 'tag1',
       propertyRemId: 'prop1',
       value: { kind: 'rem_reference', remId: 'option1' },
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps set-property --rem-reference-alias-id to set_property payload', async () => {
+    const executeSpy = await runCommand([
+      'set-property',
+      'abc123',
+      '--tag-id',
+      'tag1',
+      '--property-id',
+      'prop1',
+      '--rem-reference-id',
+      'target1',
+      '--rem-reference-alias-id',
+      'alias1',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('set_property', {
+      remId: 'abc123',
+      tagRemId: 'tag1',
+      propertyRemId: 'prop1',
+      value: { kind: 'rem_reference', remId: 'target1', aliasId: 'alias1' },
     });
     executeSpy.mockRestore();
   });
@@ -657,6 +695,74 @@ describe('command bridge action mapping', () => {
       dryRun: false,
       position: 'before',
       siblingRemId: 'sibling789',
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps delete-note to dry-run delete_note by default', async () => {
+    const executeSpy = await runCommand(['delete-note', 'rem123']);
+    expect(executeSpy).toHaveBeenCalledWith('delete_note', {
+      remId: 'rem123',
+      dryRun: true,
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps delete-note --apply with stale-context guards', async () => {
+    const executeSpy = await runCommand([
+      'delete-note',
+      'rem123',
+      '--apply',
+      '--expected-title',
+      'Old Title',
+      '--expected-descendant-count',
+      '3',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('delete_note', {
+      remId: 'rem123',
+      dryRun: false,
+      expectedTitle: 'Old Title',
+      expectedDescendantCount: 3,
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps set-rem-features flags to set_rem_features payload', async () => {
+    const executeSpy = await runCommand([
+      'set-rem-features',
+      'rem123',
+      '--extra-card-detail',
+      '--todo-status',
+      'finished',
+      '--code-language',
+      'typescript',
+      '--quote',
+      '--no-list-item',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('set_rem_features', {
+      remId: 'rem123',
+      isExtraCardDetail: true,
+      todoStatus: 'finished',
+      codeLanguage: 'typescript',
+      isQuote: true,
+      isListItem: false,
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps set-rem-features clear flags to null payloads', async () => {
+    const executeSpy = await runCommand([
+      'set-rem-features',
+      'rem123',
+      '--no-extra-card-detail',
+      '--clear-code',
+      '--clear-template',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('set_rem_features', {
+      remId: 'rem123',
+      isExtraCardDetail: false,
+      codeLanguage: null,
+      templateRemId: null,
     });
     executeSpy.mockRestore();
   });

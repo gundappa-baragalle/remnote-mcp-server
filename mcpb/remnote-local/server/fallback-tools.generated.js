@@ -41,6 +41,11 @@ export const FALLBACK_TOOLS = [
           description:
             'Alternate names for the explicit title/root Rem; normalized, deduplicated, and ignored when equal to the primary title',
         },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
+        },
       },
       required: [],
       additionalProperties: false,
@@ -98,6 +103,11 @@ export const FALLBACK_TOOLS = [
         maxContentLength: {
           type: 'number',
           description: 'Maximum character length for rendered content (default: 3000)',
+        },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
         },
       },
       required: ['query'],
@@ -208,6 +218,11 @@ export const FALLBACK_TOOLS = [
           description:
             'Include ordered image metadata from the root Rem text and backText fields (default: false)',
         },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
+        },
       },
       required: ['remId'],
     },
@@ -235,6 +250,11 @@ export const FALLBACK_TOOLS = [
         maxInlineBytes: {
           type: 'number',
           description: 'Maximum bytes to inline (default 5 MiB, hard maximum 10 MiB)',
+        },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
         },
       },
       required: ['remId', 'field', 'mediaId'],
@@ -269,6 +289,11 @@ export const FALLBACK_TOOLS = [
           type: 'number',
           description: 'Number of parent Rems to include for each child, direct parent first',
         },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
+        },
       },
       required: ['parentRemId'],
     },
@@ -276,7 +301,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_update_note',
     description:
-      'Update note metadata in RemNote with an optional title change and exact additive/removal alias operations. The title supports exact Rem references as [[id:<remId>]].',
+      'Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, and optional text highlighting. The title supports exact Rem references as [[id:<remId>]].',
     inputSchema: {
       type: 'object',
       properties: {
@@ -301,6 +326,15 @@ export const FALLBACK_TOOLS = [
             type: 'string',
           },
           description: 'Aliases to remove by exact whitespace-normalized, case-sensitive match',
+        },
+        highlight: {
+          description:
+            'Highlight color palette ID applied to the Rem text (e.g. 3), or null to remove highlighting',
+        },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
         },
       },
       required: ['remId'],
@@ -332,6 +366,11 @@ export const FALLBACK_TOOLS = [
           enum: ['document', 'dailyDocument', 'concept', 'descriptor', 'portal', 'text'],
           description:
             'Optional stale-context guard; reject if current remType differs from this value',
+        },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
         },
       },
       required: ['remId', 'isDocument'],
@@ -374,8 +413,46 @@ export const FALLBACK_TOOLS = [
           type: 'number',
           description: 'Number of parent Rems to include before/after the move',
         },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
+        },
       },
       required: ['remId', 'newParentRemId'],
+    },
+  },
+  {
+    name: 'remnote_delete_note',
+    description:
+      'Permanently delete a Rem AND ALL OF ITS DESCENDANTS (no undo, no trash). Requires acceptDeleteOperation=true in remnote_status (off by default). Defaults to dryRun=true, which reports descendantCount; pass dryRun=false only after user approval, together with expectedDescendantCount from the preview when the Rem has descendants. expectedTitle rejects stale delete proposals.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        remId: {
+          type: 'string',
+          description: 'Rem ID to delete',
+        },
+        dryRun: {
+          type: 'boolean',
+          description: 'Preview without mutating RemNote (default: true)',
+        },
+        expectedTitle: {
+          type: 'string',
+          description: 'Reject if the current title differs from this text',
+        },
+        expectedDescendantCount: {
+          type: 'number',
+          description:
+            'Required for real deletion of a Rem with descendants: must match descendantCount from the dryRun preview',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
+        },
+      },
+      required: ['remId'],
+      additionalProperties: false,
     },
   },
   {
@@ -403,6 +480,11 @@ export const FALLBACK_TOOLS = [
           type: 'string',
           description: 'Sibling Rem ID required when position is before or after',
         },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
+        },
       },
       required: ['parentRemId', 'content', 'position'],
       additionalProperties: false,
@@ -423,6 +505,11 @@ export const FALLBACK_TOOLS = [
           type: 'string',
           description:
             'Markdown content to use as replacement children; empty string clears all direct content children. Use [[id:<remId>]] for exact Rem references.',
+        },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
         },
       },
       required: ['parentRemId', 'content'],
@@ -456,6 +543,56 @@ export const FALLBACK_TOOLS = [
           minItems: 1,
           description: 'Exact tag Rem IDs to remove',
         },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
+        },
+      },
+      required: ['remId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_set_rem_features',
+    description:
+      'Set controlled powerup/quote/list features on a Rem: Extra Card Detail, Todo status, Code language, quote/list-item flags, and applied template. Only provided fields change; at least one feature field is required. Returns the post-write feature readback.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        remId: {
+          type: 'string',
+          description: 'Rem ID whose controlled features should change',
+        },
+        isExtraCardDetail: {
+          type: 'boolean',
+          description: 'Apply (true) or remove (false) the Extra Card Detail powerup',
+        },
+        todoStatus: {
+          type: 'string',
+          enum: ['todo', 'finished', 'clear'],
+          description: 'Set the Todo powerup status, or clear the Todo powerup',
+        },
+        codeLanguage: {
+          type: ['string', 'null'],
+          description: 'Set the Code powerup language, or null to remove the Code powerup',
+        },
+        isQuote: {
+          type: 'boolean',
+          description: 'Whether the Rem is a quote',
+        },
+        isListItem: {
+          type: 'boolean',
+          description: 'Whether the Rem is a list item',
+        },
+        templateRemId: {
+          type: ['string', 'null'],
+          description: 'Template Rem ID to apply, or null to remove the applied template',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
+        },
       },
       required: ['remId'],
       additionalProperties: false,
@@ -464,7 +601,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_set_property',
     description:
-      'Set or clear a tag/table property value on a Rem by exact IDs. The bridge verifies the property belongs to the supplied tag/table Rem, adds the tag idempotently, then writes the property value. For select properties, pass the option Rem ID as value.kind="rem_reference".',
+      'Set or clear a tag/table property value on a Rem by exact IDs. The bridge verifies the property belongs to the supplied tag/table Rem, adds the tag idempotently, then writes the property value. For select properties, pass the option Rem ID as value.kind="rem_reference". To reference a specific alias of a Rem, also pass value.aliasId (the alias Rem ID); the bridge verifies it belongs to the referenced Rem.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -509,6 +646,11 @@ export const FALLBACK_TOOLS = [
                   type: 'string',
                   description: 'Referenced Rem ID; use select-option Rem IDs here too',
                 },
+                aliasId: {
+                  type: 'string',
+                  description:
+                    'Optional alias Rem ID of the referenced Rem; stores an alias reference (renders the alias text) instead of a primary-name reference',
+                },
               },
               required: ['kind', 'remId'],
               additionalProperties: false,
@@ -526,7 +668,12 @@ export const FALLBACK_TOOLS = [
             },
           ],
           description:
-            'Property value. Use text for plain values, rem_reference for Rem references and select options, or clear to remove the value.',
+            'Property value. Use text for plain values, rem_reference for Rem references and select options (optionally with aliasId to reference a specific alias of the Rem), or clear to remove the value.',
+        },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
         },
       },
       required: ['remId', 'tagRemId', 'propertyRemId', 'value'],
@@ -555,6 +702,11 @@ export const FALLBACK_TOOLS = [
             type: 'string',
           },
           description: 'Exact tag Rem IDs to apply',
+        },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
         },
       },
       required: ['content'],
@@ -608,6 +760,11 @@ export const FALLBACK_TOOLS = [
             type: 'string',
           },
           description: 'Only return these property/column names (all if omitted)',
+        },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
         },
       },
       description: 'Provide exactly one of tableRemId or tableTitle.',

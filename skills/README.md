@@ -5,6 +5,8 @@ This directory contains an OpenClaw skill package for using RemNote through `rem
 - Skill path: `skills/remnote/SKILL.md`
 - Primary use: read-first RemNote automation (`status`, `search`, `search-tag`, `read`)
 - Write safety: mutating commands are gated and require exact user phrase `confirm write`
+- Flashcard quality: card-quality gates at `skills/remnote/references/card-quality.md`; paste/markdown validator at
+  `skills/remnote/scripts/check_remnote_text.py` (`--mcp` for direct-write markdown, `--json`, `--strict`)
 - Setup focus: plugin + CLI compatibility checks (`0.x` minor line alignment)
 - KB navigation template path: `skills/remnote-kb-navigation/SKILL.md`
 - KB navigation template setup guide: `skills/remnote-kb-navigation/CUSTOMIZATION.md`

@@ -13,19 +13,31 @@ export function registerUpdateCommand(program: Command): void {
     .option('--title <text>', 'New title (supports [[id:<remId>]] references)', validate)
     .option('--add-aliases <aliases...>', 'Real aliases to add')
     .option('--remove-aliases <aliases...>', 'Real aliases to remove by normalized match')
+    .option(
+      '--highlight <color>',
+      'Highlight color palette ID applied to the Rem text (e.g. 3)',
+      validate
+    )
+    .option('--clear-highlight', 'Remove highlighting from the Rem text')
     .action(async (remId: string, opts) => {
       const globalOpts = program.opts();
       const format: OutputFormat = globalOpts.text ? 'text' : 'json';
       const client = createCommandClient(program);
 
       try {
+        if (opts.highlight !== undefined && opts.clearHighlight) {
+          throw new Error('Provide only one of --highlight or --clear-highlight for update.');
+        }
+
         if (
           opts.title === undefined &&
           (!opts.addAliases || opts.addAliases.length === 0) &&
-          (!opts.removeAliases || opts.removeAliases.length === 0)
+          (!opts.removeAliases || opts.removeAliases.length === 0) &&
+          opts.highlight === undefined &&
+          !opts.clearHighlight
         ) {
           throw new Error(
-            'Provide --title, --add-aliases, or --remove-aliases for update. Use insert-children, replace-children, or update-tags for other writes.'
+            'Provide --title, --add-aliases, --remove-aliases, --highlight, or --clear-highlight for update. Use insert-children, replace-children, or update-tags for other writes.'
           );
         }
 
@@ -33,6 +45,13 @@ export function registerUpdateCommand(program: Command): void {
         if (opts.title !== undefined) payload.title = opts.title;
         if (opts.addAliases?.length > 0) payload.addAliases = opts.addAliases;
         if (opts.removeAliases?.length > 0) payload.removeAliases = opts.removeAliases;
+        if (opts.clearHighlight) {
+          payload.highlight = null;
+        } else if (opts.highlight !== undefined) {
+          payload.highlight = /^\d+$/.test(opts.highlight)
+            ? Number(opts.highlight)
+            : opts.highlight;
+        }
 
         const result = await client.execute('update_note', payload);
         console.log(

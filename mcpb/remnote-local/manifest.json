@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "remnote-local",
   "display_name": "RemNote Local",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "description": "Use a locally running RemNote MCP Server from Claude Desktop or Cowork without a public HTTPS tunnel.",
   "long_description": "RemNote Local is a Claude Desktop extension that exposes RemNote MCP tools over stdio and forwards calls to a local remnote-mcp-server Streamable HTTP endpoint. It can also be used by Claude Cowork in Claude Desktop when desktop extensions are enabled. Start remnote-mcp-server and keep the RemNote Automation Bridge plugin connected before using the tools.",
   "author": { "name": "Robert Spiegel", "email": "nightingale7@gmail.com" },
@@ -46,7 +46,7 @@
     },
     {
       "name": "remnote_update_note",
-      "description": "Update note metadata in RemNote with an optional title change and exact additive/removal alias operations. The title supports exact Rem references as [[id:<remId>]]."
+      "description": "Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, and optional text highlighting. The title supports exact Rem references as [[id:<remId>]]."
     },
     {
       "name": "remnote_set_document_status",
@@ -55,6 +55,10 @@
     {
       "name": "remnote_move_note",
       "description": "Safely move an existing Rem and its subtree under a new parent. Defaults to dryRun=true; pass dryRun=false only after user approval. expectedOldParentRemId rejects stale move proposals."
+    },
+    {
+      "name": "remnote_delete_note",
+      "description": "Permanently delete a Rem AND ALL OF ITS DESCENDANTS (no undo, no trash). Requires acceptDeleteOperation=true in remnote_status (off by default). Defaults to dryRun=true, which reports descendantCount; pass dryRun=false only after user approval, together with expectedDescendantCount from the preview when the Rem has descendants. expectedTitle rejects stale delete proposals."
     },
     {
       "name": "remnote_insert_children",
@@ -69,8 +73,12 @@
       "description": "Add or remove tags from a note by exact tag Rem IDs. Use this for production tagging workflows to avoid ambiguous name lookup."
     },
     {
+      "name": "remnote_set_rem_features",
+      "description": "Set controlled powerup/quote/list features on a Rem: Extra Card Detail, Todo status, Code language, quote/list-item flags, and applied template. Only provided fields change; at least one feature field is required. Returns the post-write feature readback."
+    },
+    {
       "name": "remnote_set_property",
-      "description": "Set or clear a tag/table property value on a Rem by exact IDs. The bridge verifies the property belongs to the supplied tag/table Rem, adds the tag idempotently, then writes the property value. For select properties, pass the option Rem ID as value.kind=\"rem_reference\"."
+      "description": "Set or clear a tag/table property value on a Rem by exact IDs. The bridge verifies the property belongs to the supplied tag/table Rem, adds the tag idempotently, then writes the property value. For select properties, pass the option Rem ID as value.kind=\"rem_reference\". To reference a specific alias of a Rem, also pass value.aliasId (the alias Rem ID); the bridge verifies it belongs to the referenced Rem."
     },
     {
       "name": "remnote_append_journal",

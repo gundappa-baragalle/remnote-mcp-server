@@ -14,9 +14,10 @@ Most commands require a running `remnote-mcp-server`:
 remnote-mcp-server
 ```
 
-Bridge actions (`create`, `search`, `search-by-tag`, `read`, `get-media`, `list-children`, `move-note`, `update`,
-`set-document-status`, `insert-children`, `replace-children`, `update-tags`, `set-property`, `journal`, `read-table`,
-`status`) also require RemNote with the RemNote Automation Bridge plugin connected to that MCP server.
+Bridge actions (`create`, `search`, `search-by-tag`, `read`, `get-media`, `list-children`, `move-note`, `delete-note`,
+`set-rem-features`, `update`, `set-document-status`, `insert-children`, `replace-children`, `update-tags`,
+`set-property`, `journal`, `read-table`, `status`) also require RemNote with the RemNote Automation Bridge plugin
+connected to that MCP server.
 
 ## Global Options
 
@@ -291,6 +292,8 @@ remnote-cli update <rem-id> [options]
 | `--title <text>`             | none    | Replace title/headline; supports `[[id:<remId>]]`             |
 | `--add-aliases <text...>`    | none    | Add real aliases if not already present                       |
 | `--remove-aliases <text...>` | none    | Remove aliases by exact whitespace-normalized, case-sensitive match |
+| `--highlight <color>`        | none    | Highlight color palette ID applied to the Rem text (e.g. `3`)         |
+| `--clear-highlight`          | false   | Remove highlighting from the Rem text                                 |
 
 At least one update option is required. Alias additions/removals are idempotent, and the same normalized alias cannot
 be requested in both operations.
@@ -381,6 +384,45 @@ remnote-cli move-note <rem-id> --new-parent-rem-id <parent-rem-id> --expected-ol
 | `--expected-old-parent-rem-id` | none    | Reject stale parent context before moving    |
 | `--ancestor-depth <n>`         | `0`     | Parent Rems to include before/after the move |
 
+## delete-note
+
+Permanently delete a Rem and all of its descendants (no undo, no trash). Dry-run unless `--apply` is provided; requires
+the bridge `acceptDeleteOperation` setting. For Rems with descendants, rerun with `--apply` and
+`--expected-descendant-count` from the dry-run preview.
+
+```bash
+remnote-cli delete-note <rem-id>
+remnote-cli delete-note <rem-id> --apply --expected-title "Old Title" --expected-descendant-count 3
+```
+
+| Option                         | Default | Description                                      |
+| ------------------------------ | ------- | ------------------------------------------------ |
+| `--apply`                      | false   | Perform the deletion instead of dry-run preview  |
+| `--expected-title <text>`      | none    | Reject if the current title differs              |
+| `--expected-descendant-count`  | none    | Descendant count from the dry-run preview        |
+
+## set-rem-features
+
+Set controlled powerup/quote/list features on a Rem. At least one feature option is required.
+
+```bash
+remnote-cli set-rem-features <rem-id> --extra-card-detail --todo-status finished
+remnote-cli set-rem-features <rem-id> --code-language typescript --quote
+remnote-cli set-rem-features <rem-id> --no-extra-card-detail --clear-code --clear-template
+```
+
+| Option                        | Default | Description                          |
+| ----------------------------- | ------- | ------------------------------------ |
+| `--extra-card-detail`         | unset   | Apply Extra Card Detail powerup      |
+| `--no-extra-card-detail`      | unset   | Remove Extra Card Detail powerup     |
+| `--todo-status <status>`      | none    | `todo`, `finished`, or `clear`       |
+| `--code-language <language>`  | none    | Code powerup language                |
+| `--clear-code`                | false   | Remove the Code powerup              |
+| `--quote` / `--no-quote`      | unset   | Set/clear the quote flag             |
+| `--list-item` / `--no-list-item` | unset | Set/clear the list-item flag         |
+| `--template-rem-id <id>`      | none    | Template Rem to apply                |
+| `--clear-template`            | false   | Remove the applied template          |
+
 ## replace-children
 
 Replace all direct content child Rems under a parent while preserving parent identity, title, aliases, document status,
@@ -426,6 +468,7 @@ remnote-cli set-property <rem-id> --tag-id <tag-rem-id> --property-id <property-
 | `--property-id <id>`      | none    | Exact property Rem ID under the tag/table Rem         |
 | `--value <text>`          | none    | Set a plain text or markdown property value           |
 | `--rem-reference-id <id>` | none    | Set a Rem reference value; use select option IDs here |
+| `--rem-reference-alias-id <id>` | none | Reference this alias of `--rem-reference-id` instead of its primary name (requires `--rem-reference-id`) |
 | `--clear`                 | false   | Clear the property value                              |
 
 Examples:
