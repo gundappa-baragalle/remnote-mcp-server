@@ -901,7 +901,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_create_table',
     description:
-      'Create an Advanced Table: a tag Rem, the table Rem, and property columns. Requested column types are reported via typeApplied (RemNote assigns the actual property type). Requires write operations.',
+      'Create an Advanced Table: a tag/table Rem, a portal table view, and property columns. tableRemId is the canonical table Rem ID for remnote_create_table_row and remnote_read_table; tablePortalRemId is the portal view Rem. Requested column types are reported via typeApplied (RemNote assigns the actual property type). Requires write operations.',
     inputSchema: {
       type: 'object',
       properties: {

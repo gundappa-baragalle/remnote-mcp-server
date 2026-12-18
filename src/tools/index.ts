@@ -1579,7 +1579,7 @@ export const PLAYBOOK_TOOL = {
 export const CREATE_TABLE_TOOL = {
   name: 'remnote_create_table',
   description:
-    'Create an Advanced Table: a tag Rem, the table Rem, and property columns. Requested column types are reported via typeApplied (RemNote assigns the actual property type). Requires write operations.',
+    'Create an Advanced Table: a tag/table Rem, a portal table view, and property columns. tableRemId is the canonical table Rem ID for remnote_create_table_row and remnote_read_table; tablePortalRemId is the portal view Rem. Requested column types are reported via typeApplied (RemNote assigns the actual property type). Requires write operations.',
   inputSchema: {
     type: 'object' as const,
     properties: {
@@ -1611,8 +1611,11 @@ export const CREATE_TABLE_TOOL = {
   outputSchema: {
     type: 'object' as const,
     properties: {
-      tableRemId: { type: 'string' },
-      tagRemId: { type: 'string' },
+      tableRemId: {
+        type: 'string',
+        description: 'Canonical table/tag Rem ID for rows and read_table',
+      },
+      tablePortalRemId: { type: 'string', description: 'Portal view Rem ID created for the table' },
       title: { type: 'string' },
       columns: {
         type: 'array',
@@ -1629,7 +1632,7 @@ export const CREATE_TABLE_TOOL = {
         },
       },
     },
-    required: ['tableRemId', 'tagRemId', 'title', 'columns'],
+    required: ['tableRemId', 'tablePortalRemId', 'title', 'columns'],
   },
 };
 

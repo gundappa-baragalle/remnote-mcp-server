@@ -85,14 +85,14 @@ export function registerCreateTableCommand(program: Command): void {
           formatResult(result, format, (data) => {
             const r = data as {
               tableRemId?: string;
-              tagRemId?: string;
+              tablePortalRemId?: string;
               title?: string;
               columns?: Array<{ name?: string; typeApplied?: boolean }>;
             };
             const cols = (r.columns ?? [])
               .map((c) => `${c.name ?? '?'}${c.typeApplied ? '' : ' (type not applied)'}`)
               .join(', ');
-            return `Created table ${r.title ?? title} (${r.tableRemId ?? '?'}); tag=${r.tagRemId ?? '?'}; columns=${cols || 'none'}`;
+            return `Created table ${r.title ?? title} (${r.tableRemId ?? '?'}); portal=${r.tablePortalRemId ?? '?'}; columns=${cols || 'none'}`;
           })
         );
       } catch (error) {

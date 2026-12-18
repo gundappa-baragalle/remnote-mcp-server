@@ -551,8 +551,9 @@ metadata. Full views (`view: "full"`) expose `frontCardHint`/`backCardHint` on s
 
 ## remnote_create_table
 
-Create an Advanced Table: a tag Rem, the table Rem, and property columns. Requested column types are reported via
-`typeApplied` because RemNote assigns the actual property type.
+Create an Advanced Table: a tag/table Rem, a portal table view Rem, and property columns. `tableRemId` is the
+canonical table Rem ID to pass to `remnote_create_table_row` and `remnote_read_table`; `tablePortalRemId` is the portal
+view Rem ID. Requested column types are reported via `typeApplied` because RemNote assigns the actual property type.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|

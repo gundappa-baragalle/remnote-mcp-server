@@ -22,6 +22,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Update `remnote_get_playbook` (1.11.0) with query_cards, table/portal/link, rich-text token, image
   sizing, heading size, and source guidance; update tool/CLI references and the `remnote` skill.
 
+### Fixed
+
+- Fix `remnote_create_table` output schema and `remnote-cli create-table` text output to expose
+  `tablePortalRemId` and treat `tableRemId` as the canonical table Rem ID accepted by
+  `remnote_create_table_row` and `remnote_read_table`.
+
 ## [0.18.1] - 2026-12-19
 
 ### Added
