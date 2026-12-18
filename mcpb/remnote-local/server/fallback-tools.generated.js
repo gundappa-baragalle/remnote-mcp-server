@@ -301,7 +301,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_update_note',
     description:
-      'Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, and optional text highlighting. The title supports exact Rem references as [[id:<remId>]].',
+      'Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, optional text highlighting, typed rich text front/back composition, or merging another Rem into this one. The title supports exact Rem references as [[id:<remId>]].',
     inputSchema: {
       type: 'object',
       properties: {
@@ -331,10 +331,195 @@ export const FALLBACK_TOOLS = [
           description:
             'Highlight color palette ID applied to the Rem text (e.g. 3), or null to remove highlighting',
         },
+        mergeFromRemId: {
+          type: 'string',
+          description:
+            'Merge this source Rem into the target Rem (keeps the source name as an alias); must differ from remId',
+        },
+        richText: {
+          type: 'array',
+          items: {
+            oneOf: [
+              {
+                type: 'object',
+                properties: {
+                  type: {
+                    type: 'string',
+                    enum: ['text'],
+                  },
+                  value: {
+                    type: 'string',
+                  },
+                },
+                required: ['type', 'value'],
+                additionalProperties: false,
+              },
+              {
+                type: 'object',
+                properties: {
+                  type: {
+                    type: 'string',
+                    enum: ['rem'],
+                  },
+                  remId: {
+                    type: 'string',
+                  },
+                },
+                required: ['type', 'remId'],
+                additionalProperties: false,
+              },
+              {
+                type: 'object',
+                properties: {
+                  type: {
+                    type: 'string',
+                    enum: ['image'],
+                  },
+                  url: {
+                    type: 'string',
+                  },
+                  width: {
+                    type: 'number',
+                  },
+                  height: {
+                    type: 'number',
+                  },
+                },
+                required: ['type', 'url'],
+                additionalProperties: false,
+              },
+              {
+                type: 'object',
+                properties: {
+                  type: {
+                    type: 'string',
+                    enum: ['link'],
+                  },
+                  url: {
+                    type: 'string',
+                  },
+                  value: {
+                    type: 'string',
+                  },
+                },
+                required: ['type', 'url'],
+                additionalProperties: false,
+              },
+              {
+                type: 'object',
+                properties: {
+                  type: {
+                    type: 'string',
+                    enum: ['code'],
+                  },
+                  value: {
+                    type: 'string',
+                  },
+                  language: {
+                    type: 'string',
+                  },
+                },
+                required: ['type', 'value'],
+                additionalProperties: false,
+              },
+            ],
+          },
+          description:
+            'Set the front text from typed tokens (text, exact Rem reference, http(s) image, http(s) link, code). Cannot be combined with title',
+        },
+        richTextBack: {
+          type: 'array',
+          items: {
+            oneOf: [
+              {
+                type: 'object',
+                properties: {
+                  type: {
+                    type: 'string',
+                    enum: ['text'],
+                  },
+                  value: {
+                    type: 'string',
+                  },
+                },
+                required: ['type', 'value'],
+                additionalProperties: false,
+              },
+              {
+                type: 'object',
+                properties: {
+                  type: {
+                    type: 'string',
+                    enum: ['rem'],
+                  },
+                  remId: {
+                    type: 'string',
+                  },
+                },
+                required: ['type', 'remId'],
+                additionalProperties: false,
+              },
+              {
+                type: 'object',
+                properties: {
+                  type: {
+                    type: 'string',
+                    enum: ['image'],
+                  },
+                  url: {
+                    type: 'string',
+                  },
+                  width: {
+                    type: 'number',
+                  },
+                  height: {
+                    type: 'number',
+                  },
+                },
+                required: ['type', 'url'],
+                additionalProperties: false,
+              },
+              {
+                type: 'object',
+                properties: {
+                  type: {
+                    type: 'string',
+                    enum: ['link'],
+                  },
+                  url: {
+                    type: 'string',
+                  },
+                  value: {
+                    type: 'string',
+                  },
+                },
+                required: ['type', 'url'],
+                additionalProperties: false,
+              },
+              {
+                type: 'object',
+                properties: {
+                  type: {
+                    type: 'string',
+                    enum: ['code'],
+                  },
+                  value: {
+                    type: 'string',
+                  },
+                  language: {
+                    type: 'string',
+                  },
+                },
+                required: ['type', 'value'],
+                additionalProperties: false,
+              },
+            ],
+          },
+          description: 'Set the back text (flashcard answer side) from typed tokens',
+        },
         timeoutMs: {
           type: 'number',
-          description:
-            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
         },
       },
       required: ['remId'],
@@ -710,6 +895,395 @@ export const FALLBACK_TOOLS = [
         },
       },
       required: ['content'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_create_table',
+    description:
+      'Create an Advanced Table: a tag Rem, the table Rem, and property columns. Requested column types are reported via typeApplied (RemNote assigns the actual property type). Requires write operations.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: {
+          type: 'string',
+          description: 'Table title',
+        },
+        parentRemId: {
+          type: 'string',
+          description: 'Optional parent Rem ID',
+        },
+        columns: {
+          type: 'array',
+          description: 'Column definitions (at least one): { name, type? }',
+          items: {
+            type: 'object',
+            properties: {
+              name: {
+                type: 'string',
+                description: 'Column/property name',
+              },
+              type: {
+                type: 'string',
+                description: 'Requested column type (reported via typeApplied)',
+              },
+            },
+            required: ['name'],
+          },
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
+        },
+      },
+      required: ['title', 'columns'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_create_table_row',
+    description:
+      'Create a row Rem tagged with an Advanced Table, with optional initial property values keyed by exact property Rem ID. Property IDs are validated against the table.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tableRemId: {
+          type: 'string',
+          description: 'Table Rem ID (from remnote_create_table)',
+        },
+        title: {
+          type: 'string',
+          description: 'Row title',
+        },
+        parentRemId: {
+          type: 'string',
+          description: 'Optional parent Rem ID for the row',
+        },
+        values: {
+          type: 'object',
+          description:
+            'Initial property values keyed by property Rem ID: { kind: "text", text } | { kind: "rem_reference", remId, aliasId? } | { kind: "clear" }',
+          additionalProperties: {
+            type: 'object',
+          },
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
+        },
+      },
+      required: ['tableRemId', 'title'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_manage_portal',
+    description:
+      "Create a portal, add or remove a Rem from a portal, or read a portal's directly included Rems without changing their hierarchy. read works without write operations; other operations require writes.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        operation: {
+          type: 'string',
+          enum: ['create', 'add', 'remove', 'read'],
+          description: 'Portal operation',
+        },
+        portalRemId: {
+          type: 'string',
+          description: 'Portal Rem ID (required unless create)',
+        },
+        remId: {
+          type: 'string',
+          description: 'Rem ID to include/exclude (required for add/remove)',
+        },
+        title: {
+          type: 'string',
+          description: 'Optional portal title for create',
+        },
+        parentRemId: {
+          type: 'string',
+          description: 'Optional parent Rem ID for create',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
+        },
+      },
+      required: ['operation'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_create_link_rem',
+    description:
+      'Create a RemNote external link Rem from an http(s) URL, with an optional Title powerup text and parent.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: {
+          type: 'string',
+          description: 'http(s) URL for the link Rem',
+        },
+        title: {
+          type: 'string',
+          description: 'Optional link Title powerup text',
+        },
+        parentRemId: {
+          type: 'string',
+          description: 'Optional parent Rem ID',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
+        },
+      },
+      required: ['url'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_query_cards',
+    description:
+      'Inspect flashcards under a root Rem (or directly tagged Rems of a tag): card IDs/types, repetition histories, due/last/wrong timestamps, derived study states (reviewed/new/mixed/unknown), real-vs-legacy Extra Card Detail marks, and field selection with cursor paging. Read-only; never grades cards.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        rootRemId: {
+          type: 'string',
+          description: 'Root Rem ID to traverse',
+        },
+        tagRemId: {
+          type: 'string',
+          description: 'Query Rems directly tagged with this tag Rem ID (alternative to rootRemId)',
+        },
+        scope: {
+          type: 'string',
+          enum: ['tree', 'children', 'self'],
+          description: 'Traversal scope under rootRemId (default: tree)',
+        },
+        study: {
+          type: 'string',
+          enum: ['reviewed', 'new', 'mixed', 'unknown'],
+          description: 'Filter card Rems by derived study state',
+        },
+        mark: {
+          type: 'string',
+          enum: [
+            'extra',
+            'legacy',
+            'answer',
+            'disabled',
+            'multipleChoice',
+            'typeAnswer',
+            'list',
+            'autoSort',
+          ],
+          description:
+            'Filter by Rem card marker (extra powerup, legacy same-name Extra tag, etc.)',
+        },
+        contains: {
+          type: 'string',
+          description: 'Case-insensitive substring filter on the rendered title',
+        },
+        fields: {
+          type: 'array',
+          items: {
+            type: 'string',
+            enum: [
+              'remId',
+              'title',
+              'headline',
+              'back',
+              'cardDirection',
+              'study',
+              'cards',
+              'history',
+              'marks',
+              'tags',
+              'path',
+              'document',
+              'remType',
+            ],
+          },
+          description:
+            'Fields to return (default: remId, title, headline, cardDirection, study, cards)',
+        },
+        limit: {
+          type: 'number',
+          description: 'Maximum results per page (1-150, default: 50)',
+        },
+        cursor: {
+          type: 'string',
+          description: 'Opaque cursor from a previous page (pass only cursor and limit)',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 30000, max: 180000)',
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_set_rich_text',
+    description:
+      'Replace a non-card Rem\'s text with validated raw rich-text elements: plain strings (may contain newlines for multi-line Rems) and formatted text elements { i:"m", text, b/l/u/code/sup/sub/h/tc/url/language }. Refuses Rems holding flashcard data (back text, cloze, occlusion).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        remId: {
+          type: 'string',
+          description: 'Rem ID whose text should be replaced',
+        },
+        richText: {
+          type: 'array',
+          description: 'Non-empty array of strings or raw text element objects',
+          items: {
+            anyOf: [
+              {
+                type: 'string',
+              },
+              {
+                type: 'object',
+                properties: {
+                  i: {
+                    type: 'string',
+                    enum: ['m'],
+                  },
+                  text: {
+                    type: 'string',
+                  },
+                  b: {
+                    type: 'boolean',
+                  },
+                  l: {
+                    type: 'boolean',
+                  },
+                  u: {
+                    type: 'boolean',
+                  },
+                  code: {
+                    type: 'boolean',
+                  },
+                  sup: {
+                    type: 'boolean',
+                  },
+                  sub: {
+                    type: 'boolean',
+                  },
+                  h: {},
+                  tc: {},
+                  url: {
+                    type: 'string',
+                  },
+                  language: {
+                    type: 'string',
+                  },
+                },
+                required: ['i', 'text'],
+              },
+            ],
+          },
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
+        },
+      },
+      required: ['remId', 'richText'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_set_image_size',
+    description:
+      'Set image display geometry: scope "rem" resizes images in one Rem\'s text or backText field (width + optional height; proportional height when omitted); scope "descendants" assigns widths in document order to descendants whose first image has no width yet, skipping card-data Rems.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        remId: {
+          type: 'string',
+          description: 'Rem ID (scope rem: image holder; descendants: root)',
+        },
+        scope: {
+          type: 'string',
+          enum: ['rem', 'descendants'],
+          description: 'Resize images in one Rem or assign widths to descendant images',
+        },
+        field: {
+          type: 'string',
+          enum: ['text', 'backText'],
+          description: 'Rich-text field for scope "rem" (default: text)',
+        },
+        width: {
+          type: 'number',
+          description: 'Display width for scope "rem"',
+        },
+        height: {
+          type: 'number',
+          description: 'Optional display height for scope "rem" (default: proportional)',
+        },
+        widths: {
+          type: 'array',
+          items: {
+            type: 'number',
+          },
+          description:
+            'Widths per unsized descendant image in document order for scope "descendants"',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
+        },
+      },
+      required: ['remId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_set_font_size',
+    description: "Set or clear a Rem's heading font size (H1/H2/H3, or null to clear).",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        remId: {
+          type: 'string',
+          description: 'Rem ID whose heading size should change',
+        },
+        size: {
+          enum: ['H1', 'H2', 'H3', null],
+          description: 'Heading size, or null to clear',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
+        },
+      },
+      required: ['remId', 'size'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_add_source',
+    description:
+      'Add an existing Rem (e.g. a PDF or URL Rem) as a source of another Rem and return the current source list.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        remId: {
+          type: 'string',
+          description: 'Rem ID that should receive the source',
+        },
+        sourceRemId: {
+          type: 'string',
+          description: 'Existing Rem ID to add as a source (e.g. a PDF Rem)',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
+        },
+      },
+      required: ['remId', 'sourceRemId'],
       additionalProperties: false,
     },
   },
