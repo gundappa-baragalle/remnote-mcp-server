@@ -47,6 +47,16 @@ const SearchContentShape = {
     .describe('Maximum character length for rendered content'),
 };
 
+export const TimeoutMsSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(180000)
+  .optional()
+  .describe(
+    'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.'
+  );
+
 const normalizeAliasText = (value: string): string => value.trim().replace(/\s+/g, ' ');
 const AliasArraySchema = z
   .array(
@@ -63,7 +73,7 @@ export const CreateNoteSchema = z
       .string()
       .optional()
       .describe(
-        'Content as child bullets (markdown supported, including exact references as [[id:<remId>]])'
+        'Content as child bullets (markdown supported, including exact references as [[id:<remId>]]). Lines starting with /extra become Extra Card Detail powerup Rems; /hint lines nested under a card become card-hint metadata.'
       ),
     parentId: z.string().optional().describe('Parent Rem ID'),
     tagRemIds: z.array(z.string()).optional().describe('Exact tag Rem IDs to apply'),
@@ -72,6 +82,7 @@ export const CreateNoteSchema = z
       .optional()
       .describe('Mark the created title/root Rem as a document without changing card status'),
     aliases: AliasArraySchema.describe('Alternate names to create on the explicit title/root Rem'),
+    timeoutMs: TimeoutMsSchema,
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -105,6 +116,7 @@ export const SearchSchema = z
       .string()
       .optional()
       .describe('Opaque cursor returned by a previous remnote_search page'),
+    timeoutMs: TimeoutMsSchema,
     ...SearchContentShape,
   })
   .strict();
@@ -123,13 +135,7 @@ export const SearchByTagSchema = z
       .string()
       .optional()
       .describe('Opaque cursor returned by a previous remnote_search_by_tag page'),
-    timeoutMs: z
-      .number()
-      .int()
-      .min(1)
-      .max(60000)
-      .optional()
-      .describe('Per-call bridge wait timeout in milliseconds (default: 15000, max: 60000)'),
+    timeoutMs: TimeoutMsSchema,
     ...SearchContentShape,
   })
   .strict();
@@ -169,6 +175,7 @@ export const ReadNoteSchema = z
       .boolean()
       .default(false)
       .describe('Include ordered image metadata from the root Rem text and backText fields'),
+    timeoutMs: TimeoutMsSchema,
   })
   .strict();
 
@@ -184,6 +191,7 @@ export const GetMediaSchema = z
       .max(10 * 1024 * 1024)
       .default(5 * 1024 * 1024)
       .describe('Maximum image bytes to inline (default 5 MiB, hard maximum 10 MiB)'),
+    timeoutMs: TimeoutMsSchema,
   })
   .strict();
 
@@ -199,6 +207,7 @@ export const ListChildrenSchema = z
       'Output detail level for child metadata: compact, standard, or full'
     ),
     ancestorDepth: AncestorDepthSchema,
+    timeoutMs: TimeoutMsSchema,
   })
   .strict();
 
@@ -218,6 +227,7 @@ export const MoveNoteSchema = z
       .optional()
       .describe('Reject if the Rem current direct parent is different from this Rem ID'),
     ancestorDepth: AncestorDepthSchema,
+    timeoutMs: TimeoutMsSchema,
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -252,6 +262,7 @@ export const UpdateNoteSchema = z
       .describe(
         'Highlight color palette ID applied to the Rem text (e.g. 3), or null to remove highlighting'
       ),
+    timeoutMs: TimeoutMsSchema,
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -288,6 +299,7 @@ export const SetDocumentStatusSchema = z
     expectedOldRemType: RemClassificationSchema.optional().describe(
       'Reject if the current bridge remType differs from this stale-context guard'
     ),
+    timeoutMs: TimeoutMsSchema,
   })
   .strict();
 
@@ -297,10 +309,11 @@ export const InsertChildrenSchema = z
     content: z
       .string()
       .describe(
-        'Markdown content to insert as child Rems; use [[id:<remId>]] for exact Rem references'
+        'Markdown content to insert as child Rems; use [[id:<remId>]] for exact Rem references. Lines starting with /extra become Extra Card Detail powerup Rems; /hint lines nested under a card become card-hint metadata.'
       ),
     position: InsertChildrenPositionSchema.describe('Where to insert the new child Rems'),
     siblingRemId: z.string().optional().describe('Sibling Rem ID required for before/after'),
+    timeoutMs: TimeoutMsSchema,
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -326,16 +339,26 @@ export const ReplaceChildrenSchema = z
     content: z
       .string()
       .describe(
-        'Markdown content to use as replacement children; use [[id:<remId>]] for exact Rem references'
+        'Markdown content to use as replacement children; use [[id:<remId>]] for exact Rem references. Lines starting with /extra become Extra Card Detail powerup Rems; /hint lines nested under a card become card-hint metadata.'
       ),
+    timeoutMs: TimeoutMsSchema,
   })
   .strict();
 
 export const UpdateTagsSchema = z
   .object({
     remId: z.string().describe('The Rem ID whose tags should change'),
-    addTagRemIds: z.array(z.string()).optional().describe('Exact tag Rem IDs to add'),
-    removeTagRemIds: z.array(z.string()).optional().describe('Exact tag Rem IDs to remove'),
+    addTagRemIds: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'Exact tag Rem IDs to add. Built-in powerup Rem IDs are applied as powerups (addTag does not persist powerup tags).'
+      ),
+    removeTagRemIds: z
+      .array(z.string())
+      .optional()
+      .describe('Exact tag Rem IDs to remove. Built-in powerup Rem IDs are removed as powerups.'),
+    timeoutMs: TimeoutMsSchema,
   })
   .strict()
   .refine((value) => Boolean(value.addTagRemIds?.length || value.removeTagRemIds?.length), {
@@ -383,6 +406,7 @@ export const SetPropertySchema = z
     tagRemId: z.string().min(1).describe('Exact tag/table Rem ID that owns the property'),
     propertyRemId: z.string().min(1).describe('Exact property Rem ID under the tag/table Rem'),
     value: SetPropertyValueSchema.describe('Property value payload'),
+    timeoutMs: TimeoutMsSchema,
   })
   .strict();
 
@@ -395,6 +419,7 @@ export const AppendJournalSchema = z
       ),
     timestamp: z.boolean().default(true).describe('Include timestamp'),
     tagRemIds: z.array(z.string()).optional().describe('Exact tag Rem IDs to apply'),
+    timeoutMs: TimeoutMsSchema,
   })
   .strict();
 
@@ -405,6 +430,7 @@ export const ReadTableSchema = z
     limit: z.number().int().min(1).max(150).default(50).describe('Maximum rows to return'),
     offset: z.number().int().min(0).default(0).describe('0-based row offset for pagination'),
     propertyFilter: z.array(z.string()).optional().describe('Only return these property names'),
+    timeoutMs: TimeoutMsSchema,
   })
   .superRefine((value, ctx) => {
     const provided = [value.tableRemId, value.tableTitle].filter(
@@ -414,6 +440,73 @@ export const ReadTableSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'Provide exactly one of tableRemId or tableTitle',
+      });
+    }
+  });
+
+export const DeleteNoteSchema = z
+  .object({
+    remId: z.string().min(1).describe('Rem ID to delete'),
+    dryRun: z
+      .boolean()
+      .default(true)
+      .describe('Preview the deletion (including descendant count) without mutating RemNote'),
+    expectedTitle: z
+      .string()
+      .optional()
+      .describe('Reject if the Rem current title is different from this text'),
+    expectedDescendantCount: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe(
+        'Required when deleting a Rem that has descendants: must equal the descendantCount from the dryRun preview'
+      ),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict();
+
+export const SetRemFeaturesSchema = z
+  .object({
+    remId: z.string().min(1).describe('Rem ID whose controlled features should change'),
+    isExtraCardDetail: z
+      .boolean()
+      .optional()
+      .describe('Apply (true) or remove (false) the Extra Card Detail powerup'),
+    todoStatus: z
+      .enum(['todo', 'finished', 'clear'])
+      .optional()
+      .describe('Set the Todo powerup status, or clear the Todo powerup'),
+    codeLanguage: z
+      .string()
+      .nullable()
+      .optional()
+      .describe('Set the Code powerup language, or null to remove the Code powerup'),
+    isQuote: z.boolean().optional().describe('Whether the Rem is a quote'),
+    isListItem: z.boolean().optional().describe('Whether the Rem is a list item'),
+    templateRemId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Template Rem ID to apply, or null to remove the applied template'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (
+      value.isExtraCardDetail === undefined &&
+      value.todoStatus === undefined &&
+      value.codeLanguage === undefined &&
+      value.isQuote === undefined &&
+      value.isListItem === undefined &&
+      value.templateRemId === undefined
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          'remnote_set_rem_features requires at least one of isExtraCardDetail, todoStatus, codeLanguage, isQuote, isListItem, templateRemId',
       });
     }
   });

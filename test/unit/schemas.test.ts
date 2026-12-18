@@ -17,6 +17,8 @@ import {
   SetPropertySchema,
   AppendJournalSchema,
   ReadTableSchema,
+  DeleteNoteSchema,
+  SetRemFeaturesSchema,
 } from '../../src/schemas/remnote-schemas.js';
 
 describe('CreateNoteSchema', () => {
@@ -256,8 +258,12 @@ describe('SearchByTagSchema', () => {
 
   it('should reject timeoutMs above the maximum', () => {
     expect(() =>
-      SearchByTagSchema.parse({ tagRemId: 'daily-tag-rem-id', timeoutMs: 60001 })
+      SearchByTagSchema.parse({ tagRemId: 'daily-tag-rem-id', timeoutMs: 180001 })
     ).toThrow();
+    // 60001 is within the raised 180000 ceiling for slow writes/searches.
+    expect(
+      SearchByTagSchema.parse({ tagRemId: 'daily-tag-rem-id', timeoutMs: 60001 }).timeoutMs
+    ).toBe(60001);
   });
 
   it('should reject invalid resultMode', () => {
@@ -708,5 +714,78 @@ describe('ReadTableSchema', () => {
 
   it('should reject empty tableRemId', () => {
     expect(() => ReadTableSchema.parse({ tableRemId: '' })).toThrow();
+  });
+});
+
+describe('DeleteNoteSchema', () => {
+  it('should default dryRun to true', () => {
+    const result = DeleteNoteSchema.parse({ remId: 'rem-456' });
+    expect(result.dryRun).toBe(true);
+  });
+
+  it('should validate confirm fields and timeoutMs', () => {
+    const result = DeleteNoteSchema.parse({
+      remId: 'rem-456',
+      dryRun: false,
+      expectedTitle: 'Old Title',
+      expectedDescendantCount: 3,
+      timeoutMs: 120000,
+    });
+    expect(result).toMatchObject({
+      dryRun: false,
+      expectedTitle: 'Old Title',
+      expectedDescendantCount: 3,
+      timeoutMs: 120000,
+    });
+  });
+
+  it('should reject missing remId, negative counts, and unknown fields', () => {
+    expect(() => DeleteNoteSchema.parse({})).toThrow();
+    expect(() =>
+      DeleteNoteSchema.parse({ remId: 'rem-456', expectedDescendantCount: -1 })
+    ).toThrow();
+    expect(() => DeleteNoteSchema.parse({ remId: 'rem-456', force: true })).toThrow();
+  });
+});
+
+describe('SetRemFeaturesSchema', () => {
+  it('should validate feature fields including null clears', () => {
+    const result = SetRemFeaturesSchema.parse({
+      remId: 'rem-456',
+      isExtraCardDetail: true,
+      todoStatus: 'finished',
+      codeLanguage: null,
+      isQuote: false,
+      templateRemId: null,
+    });
+    expect(result.todoStatus).toBe('finished');
+    expect(result.codeLanguage).toBeNull();
+    expect(result.templateRemId).toBeNull();
+  });
+
+  it('should require at least one feature field', () => {
+    expect(() => SetRemFeaturesSchema.parse({ remId: 'rem-456' })).toThrow(
+      'requires at least one of'
+    );
+    // timeoutMs alone does not count as a feature field.
+    expect(() => SetRemFeaturesSchema.parse({ remId: 'rem-456', timeoutMs: 30000 })).toThrow();
+  });
+
+  it('should reject invalid todoStatus values', () => {
+    expect(() => SetRemFeaturesSchema.parse({ remId: 'rem-456', todoStatus: 'done' })).toThrow();
+  });
+});
+
+describe('TimeoutMsSchema coverage', () => {
+  it('should accept timeoutMs on bridge-backed schemas', () => {
+    expect(UpdateNoteSchema.parse({ remId: 'r', title: 'T', timeoutMs: 90000 }).timeoutMs).toBe(
+      90000
+    );
+    expect(SearchSchema.parse({ query: 'q', timeoutMs: 90000 }).timeoutMs).toBe(90000);
+    expect(ReadNoteSchema.parse({ remId: 'r', timeoutMs: 90000 }).timeoutMs).toBe(90000);
+  });
+
+  it('should reject timeoutMs above 180000 on any schema', () => {
+    expect(() => UpdateNoteSchema.parse({ remId: 'r', title: 'T', timeoutMs: 180001 })).toThrow();
   });
 });

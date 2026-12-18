@@ -14,6 +14,8 @@ export const BRIDGE_ACTION_TO_TOOL: Readonly<Record<string, string>> = {
   get_media: 'remnote_get_media',
   list_children: 'remnote_list_children',
   move_note: 'remnote_move_note',
+  delete_note: 'remnote_delete_note',
+  set_rem_features: 'remnote_set_rem_features',
   update_note: 'remnote_update_note',
   set_document_status: 'remnote_set_document_status',
   insert_children: 'remnote_insert_children',

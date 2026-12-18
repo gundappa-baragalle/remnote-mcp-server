@@ -10,8 +10,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   HELLO_TIMEOUT_MS,
   MAX_REQUEST_TIMEOUT_MS,
+  READ_REQUEST_TIMEOUT_MS,
   REQUEST_TIMEOUT_MS,
+  WRITE_REQUEST_TIMEOUT_MS,
   WebSocketServer,
+  resolveRequestTimeout,
 } from '../../src/websocket-server.js';
 import { WebSocket } from 'ws';
 import { getAvailablePort, wait } from '../helpers/test-server.js';
@@ -414,6 +417,50 @@ describe('WebSocketServer - Request/Response', () => {
       const expectation = expect(requestPromise).rejects.toThrow('Request timeout');
 
       await vi.advanceTimersByTimeAsync(2499);
+      await vi.advanceTimersByTimeAsync(1);
+      await expectation;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('resolves category default timeouts and honors explicit overrides', () => {
+    expect(resolveRequestTimeout('create_note')).toBe(WRITE_REQUEST_TIMEOUT_MS);
+    expect(resolveRequestTimeout('delete_note')).toBe(WRITE_REQUEST_TIMEOUT_MS);
+    expect(resolveRequestTimeout('set_rem_features')).toBe(WRITE_REQUEST_TIMEOUT_MS);
+    expect(resolveRequestTimeout('search')).toBe(READ_REQUEST_TIMEOUT_MS);
+    expect(resolveRequestTimeout('read_note')).toBe(READ_REQUEST_TIMEOUT_MS);
+    expect(resolveRequestTimeout('get_status')).toBe(REQUEST_TIMEOUT_MS);
+    expect(resolveRequestTimeout('something_else')).toBe(REQUEST_TIMEOUT_MS);
+    expect(resolveRequestTimeout('create_note', 5000)).toBe(5000);
+    expect(resolveRequestTimeout('create_note', MAX_REQUEST_TIMEOUT_MS)).toBe(
+      MAX_REQUEST_TIMEOUT_MS
+    );
+    expect(() => resolveRequestTimeout('create_note', MAX_REQUEST_TIMEOUT_MS + 1)).toThrow(
+      'Request timeout must be an integer'
+    );
+    expect(() => resolveRequestTimeout('create_note', 0)).toThrow(
+      'Request timeout must be an integer'
+    );
+  });
+
+  it('times out writes with an unknown-outcome message after the write default', async () => {
+    client.on('message', (data) => {
+      const request = JSON.parse(data.toString());
+      if (!request.id || !request.action) {
+        return;
+      }
+      // Intentionally do nothing: simulate a slow bridge write.
+    });
+
+    vi.useFakeTimers();
+    try {
+      const requestPromise = wsServer.sendRequest('create_note', {});
+      const expectation = expect(requestPromise).rejects.toThrow(
+        'Outcome unknown: the bridge may still complete this write after the timeout'
+      );
+
+      await vi.advanceTimersByTimeAsync(WRITE_REQUEST_TIMEOUT_MS - 1);
       await vi.advanceTimersByTimeAsync(1);
       await expectation;
     } finally {

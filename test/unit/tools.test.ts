@@ -452,6 +452,12 @@ describe('Tool Definitions', () => {
     expect(STATUS_TOOL.inputSchema.required || []).toHaveLength(0);
   });
 
+  it('should advertise write-policy gates and powerup Rem IDs in STATUS_TOOL output', () => {
+    const outputProperties = STATUS_TOOL.outputSchema.properties as Record<string, unknown>;
+    expect(outputProperties).toHaveProperty('acceptDeleteOperation');
+    expect(outputProperties).toHaveProperty('powerupRemIds');
+  });
+
   it('should have correct name for PLAYBOOK_TOOL', () => {
     expect(PLAYBOOK_TOOL.name).toBe('remnote_get_playbook');
   });
@@ -499,14 +505,26 @@ describe('Tool Registration', () => {
     expect(mockServer.hasHandler(ListToolsRequestSchema)).toBe(true);
   });
 
-  it('should return all 17 tools in list', async () => {
+  it('should return all 19 tools in list', async () => {
     registerAllTools(mockServer as never, mockWsServer as never, createMockLogger());
 
     const result = (await mockServer.callHandler(ListToolsRequestSchema, {})) as {
       tools: unknown[];
     };
 
-    expect(result.tools).toHaveLength(17);
+    expect(result.tools).toHaveLength(19);
+  });
+
+  it('should advertise timeoutMs on bridge-backed tool inputs only', () => {
+    const byName = new Map(ALL_TOOLS.map((tool) => [tool.name, tool]));
+    const propsOf = (name: string) =>
+      (byName.get(name)?.inputSchema as { properties?: Record<string, unknown> }).properties ?? {};
+
+    expect(propsOf('remnote_create_note')).toHaveProperty('timeoutMs');
+    expect(propsOf('remnote_delete_note')).toHaveProperty('timeoutMs');
+    expect(propsOf('remnote_set_rem_features')).toHaveProperty('timeoutMs');
+    expect(propsOf('remnote_status')).not.toHaveProperty('timeoutMs');
+    expect(propsOf('remnote_get_playbook')).not.toHaveProperty('timeoutMs');
   });
 
   it('should include all tool names in list', async () => {
@@ -527,6 +545,8 @@ describe('Tool Registration', () => {
     expect(names).toContain('remnote_insert_children');
     expect(names).toContain('remnote_replace_children');
     expect(names).toContain('remnote_update_tags');
+    expect(names).toContain('remnote_delete_note');
+    expect(names).toContain('remnote_set_rem_features');
     expect(names).toContain('remnote_set_property');
     expect(names).toContain('remnote_append_journal');
     expect(names).toContain('remnote_get_playbook');
@@ -1495,7 +1515,7 @@ describe('Tool Handlers - get_playbook', () => {
       params: { name: 'remnote_get_playbook', arguments: {} },
     })) as ToolSuccessResult;
 
-    expect(result.structuredContent?.playbookVersion).toBe('1.9.0');
+    expect(result.structuredContent?.playbookVersion).toBe('1.10.0');
     expect(Array.isArray(result.structuredContent?.decisionTree)).toBe(true);
     expect((result.structuredContent?.decisionTree as unknown[])?.length).toBeGreaterThan(0);
     expect(result.structuredContent?.decisionTree).toContain(
@@ -1540,7 +1560,9 @@ describe('Tool Handlers - get_playbook', () => {
       structured: expect.stringContaining('contentStructured'),
     });
     expect(result.structuredContent?.writePolicy).toMatchObject({
+      requiredFields: ['acceptWriteOperations', 'acceptReplaceOperation', 'acceptDeleteOperation'],
       guidance: expect.arrayContaining([
+        'remnote_delete_note requires acceptDeleteOperation=true and permanently deletes the Rem and all descendants with no undo; dryRun defaults to true and real deletion of a Rem with descendants requires expectedDescendantCount from the preview.',
         'All production tag writes use exact tag Rem IDs: create_note.tagRemIds, append_journal.tagRemIds, and update_tags add/remove arrays.',
         'remnote_update_note is metadata-only for title and alias changes; use insert_children, replace_children, and update_tags for structural or tag writes.',
         'Markdown-capable write fields support [[id:<remId>]] to create real inline references to existing Rems without name lookup.',
@@ -1687,5 +1709,102 @@ describe('Tool Logging', () => {
     await mockServer.callHandler(ListToolsRequestSchema, {});
 
     expect(mockLogger.debug).toHaveBeenCalledWith('Listing available tools');
+  });
+});
+
+describe('Tool Handlers - delete_note and set_rem_features', () => {
+  let mockServer: MockMCPServer;
+  let mockWsServer: { sendRequest: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    mockServer = new MockMCPServer();
+    mockWsServer = {
+      sendRequest: vi.fn().mockResolvedValue({ ok: true }),
+    };
+    registerAllTools(mockServer as never, mockWsServer as never, createMockLogger() as never);
+  });
+
+  it('should default delete_note to dryRun and forward without a timeout argument', async () => {
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: { name: 'remnote_delete_note', arguments: { remId: 'rem-456' } },
+    });
+
+    expect(mockWsServer.sendRequest).toHaveBeenCalledWith('delete_note', {
+      remId: 'rem-456',
+      dryRun: true,
+    });
+  });
+
+  it('should pass timeoutMs through as the request timeout only', async () => {
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_delete_note',
+        arguments: {
+          remId: 'rem-456',
+          dryRun: false,
+          expectedTitle: 'Old',
+          expectedDescendantCount: 2,
+          timeoutMs: 90000,
+        },
+      },
+    });
+
+    expect(mockWsServer.sendRequest).toHaveBeenCalledWith(
+      'delete_note',
+      {
+        remId: 'rem-456',
+        dryRun: false,
+        expectedTitle: 'Old',
+        expectedDescendantCount: 2,
+      },
+      90000
+    );
+  });
+
+  it('should forward set_rem_features fields including null clears', async () => {
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_set_rem_features',
+        arguments: {
+          remId: 'rem-456',
+          isExtraCardDetail: true,
+          todoStatus: 'finished',
+          codeLanguage: null,
+          isQuote: true,
+        },
+      },
+    });
+
+    expect(mockWsServer.sendRequest).toHaveBeenCalledWith('set_rem_features', {
+      remId: 'rem-456',
+      isExtraCardDetail: true,
+      todoStatus: 'finished',
+      codeLanguage: null,
+      isQuote: true,
+    });
+  });
+
+  it('should reject set_rem_features without any feature field', async () => {
+    const result = (await mockServer.callHandler(CallToolRequestSchema, {
+      params: { name: 'remnote_set_rem_features', arguments: { remId: 'rem-456' } },
+    })) as ToolSuccessResult;
+
+    expect(result.isError).toBe(true);
+    expect(mockWsServer.sendRequest).not.toHaveBeenCalled();
+  });
+
+  it('should peel timeoutMs from write tool payloads', async () => {
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_update_note',
+        arguments: { remId: 'rem-456', title: 'New', timeoutMs: 45000 },
+      },
+    });
+
+    expect(mockWsServer.sendRequest).toHaveBeenCalledWith(
+      'update_note',
+      { remId: 'rem-456', title: 'New' },
+      45000
+    );
   });
 });

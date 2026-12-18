@@ -319,6 +319,137 @@ export function registerMoveNoteCommand(program: Command): void {
     });
 }
 
+export function registerDeleteNoteCommand(program: Command): void {
+  const subprogram = program.command('delete-note <rem-id>');
+  const validate = (val: string) => validateNotFlag(val, subprogram);
+
+  subprogram
+    .description(
+      'Permanently delete a Rem and all descendants (dry-run by default; requires the bridge delete setting)'
+    )
+    .option('--apply', 'Perform the deletion. Without this flag, the command runs as dry-run.')
+    .option(
+      '--expected-title <text>',
+      'Reject if the current title differs from this text',
+      validate
+    )
+    .option(
+      '--expected-descendant-count <n>',
+      'Descendant count from the dry-run preview; required to delete a Rem with descendants',
+      validate
+    )
+    .action(async (remId: string, opts) => {
+      const globalOpts = program.opts();
+      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+      const client = createCommandClient(program);
+
+      try {
+        const payload: Record<string, unknown> = {
+          remId,
+          dryRun: !opts.apply,
+        };
+        if (opts.expectedTitle) payload.expectedTitle = opts.expectedTitle;
+        if (opts.expectedDescendantCount !== undefined) {
+          const count = Number.parseInt(opts.expectedDescendantCount, 10);
+          if (!Number.isInteger(count) || count < 0) {
+            throw new Error('--expected-descendant-count must be a non-negative integer.');
+          }
+          payload.expectedDescendantCount = count;
+        }
+
+        const result = await client.execute('delete_note', payload);
+        console.log(
+          formatResult(result, format, (data) => {
+            const r = data as Record<string, unknown>;
+            const label = r.deleted
+              ? 'Deleted'
+              : r.dryRun
+                ? 'Dry-run delete (nothing deleted)'
+                : 'Delete preview';
+            return `${label}: ${r.title ?? remId} (${r.remId ?? remId}); descendants=${String(r.descendantCount ?? '?')}`;
+          })
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(formatError(message, format));
+        process.exit(EXIT.ERROR);
+      } finally {
+        await client.close();
+      }
+    });
+}
+
+export function registerSetRemFeaturesCommand(program: Command): void {
+  const subprogram = program.command('set-rem-features <rem-id>');
+  const validate = (val: string) => validateNotFlag(val, subprogram);
+
+  subprogram
+    .description('Set controlled powerup/quote/list features on a Rem')
+    .option('--extra-card-detail', 'Apply the Extra Card Detail powerup')
+    .option('--no-extra-card-detail', 'Remove the Extra Card Detail powerup')
+    .option('--todo-status <status>', 'Todo powerup status: todo, finished, or clear', validate)
+    .option('--code-language <language>', 'Set the Code powerup language', validate)
+    .option('--clear-code', 'Remove the Code powerup')
+    .option('--quote', 'Mark the Rem as a quote')
+    .option('--no-quote', 'Unmark the Rem as a quote')
+    .option('--list-item', 'Mark the Rem as a list item')
+    .option('--no-list-item', 'Unmark the Rem as a list item')
+    .option('--template-rem-id <id>', 'Apply this template Rem', validate)
+    .option('--clear-template', 'Remove the applied template')
+    .action(async (remId: string, opts) => {
+      const globalOpts = program.opts();
+      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+      const client = createCommandClient(program);
+
+      try {
+        if (opts.codeLanguage !== undefined && opts.clearCode) {
+          throw new Error('Provide only one of --code-language or --clear-code.');
+        }
+        if (opts.templateRemId !== undefined && opts.clearTemplate) {
+          throw new Error('Provide only one of --template-rem-id or --clear-template.');
+        }
+
+        const payload: Record<string, unknown> = { remId };
+        if (opts.extraCardDetail !== undefined) payload.isExtraCardDetail = opts.extraCardDetail;
+        if (opts.todoStatus !== undefined) payload.todoStatus = opts.todoStatus;
+        if (opts.clearCode) payload.codeLanguage = null;
+        else if (opts.codeLanguage !== undefined) payload.codeLanguage = opts.codeLanguage;
+        if (opts.quote !== undefined) payload.isQuote = opts.quote;
+        if (opts.listItem !== undefined) payload.isListItem = opts.listItem;
+        if (opts.clearTemplate) payload.templateRemId = null;
+        else if (opts.templateRemId !== undefined) payload.templateRemId = opts.templateRemId;
+
+        if (Object.keys(payload).length === 1) {
+          throw new Error(
+            'Provide at least one feature option (for example --extra-card-detail, --todo-status, --quote).'
+          );
+        }
+
+        const result = await client.execute('set_rem_features', payload);
+        console.log(
+          formatResult(result, format, (data) => {
+            const r = data as Record<string, unknown>;
+            const parts = [
+              `extraCardDetail=${String(r.isExtraCardDetail ?? '?')}`,
+              ...(r.todoStatus ? [`todo=${String(r.todoStatus)}`] : []),
+              ...(r.codeLanguage !== undefined ? [`code=${String(r.codeLanguage)}`] : []),
+              `quote=${String(r.isQuote ?? '?')}`,
+              `listItem=${String(r.isListItem ?? '?')}`,
+              ...(r.templateRemId ? [`template=${String(r.templateRemId)}`] : []),
+            ];
+            return `Updated features on ${r.remId ?? remId}: ${parts.join(', ')}`;
+          })
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(formatError(message, format));
+        process.exit(EXIT.ERROR);
+      } finally {
+        await client.close();
+      }
+    });
+}
+
 export function registerSetDocumentStatusCommand(program: Command): void {
   const subprogram = program.command('set-document-status <rem-id>');
   const validateExpectedType = (val: string) => validateExpectedOldRemType(val, subprogram);

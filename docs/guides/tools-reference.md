@@ -11,6 +11,10 @@ Tools with an `outputSchema` return machine-readable data in MCP `structuredCont
 JSON in a top-level `content` text block for compatibility with older clients and transcripts. This follows the
 [MCP tools specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).
 
+Bridge actions are serialized FIFO by the plugin (`get_status` exempt). Every bridge-backed tool accepts an optional
+`timeoutMs` per-call bridge wait timeout: writes default to 60000 ms, reads to 30000 ms, maximum 180000 ms. A timed-out
+write may still complete in RemNote — verify current state before retrying and never blindly retry writes.
+
 ## Tool Summary
 
 | Tool | Description | Use Case |
@@ -24,6 +28,8 @@ JSON in a top-level `content` text block for compatibility with older clients an
 | `remnote_update_note` | Update note metadata | Renaming and additive/removal alias changes |
 | `remnote_set_document_status` | Set document status | Dry-run-first document marking without removing concept/card status |
 | `remnote_move_note` | Move a Rem safely | Dry-run-first hierarchy reorganization |
+| `remnote_delete_note` | Delete a Rem and descendants | Guarded permanent deletion (dry-run default, bridge setting opt-in) |
+| `remnote_set_rem_features` | Set powerup features | Extra Card Detail, Todo, Code, quote/list-item, applied template |
 | `remnote_insert_children` | Insert child Rems | Ordered hierarchy maintenance, tag descriptions |
 | `remnote_replace_children` | Replace direct child Rems | Explicitly approved destructive rewrites |
 | `remnote_update_tags` | Mutate tags by exact Rem ID | Production tagging workflows |
@@ -491,6 +497,41 @@ a previous read so stale hierarchy context is rejected.
 | `expectedOldParentRemId` | string | No | Reject if the current direct parent differs |
 | `ancestorDepth` | number | No | Number of parent Rems to include before/after the move |
 
+## remnote_delete_note
+
+Permanently delete a Rem and all of its descendants (no undo, no trash). Requires `acceptDeleteOperation=true` in the
+bridge plugin settings (off by default, check `remnote_status`). Defaults to `dryRun: true`, which reports
+`childCount`/`descendantCount`; rerun with `dryRun: false` only after approval, passing `expectedTitle` and — when the
+Rem has descendants — `expectedDescendantCount` from the preview.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `remId` | string | Yes | Rem ID to delete |
+| `dryRun` | boolean | No | Preview only by default |
+| `expectedTitle` | string | No | Reject if the current title differs |
+| `expectedDescendantCount` | number | For deletes with descendants | Must match the preview `descendantCount` |
+
+## remnote_set_rem_features
+
+Set controlled powerup/quote/list features on a Rem. Only provided fields change; at least one feature field is required.
+Returns the post-write feature readback (`isExtraCardDetail`, optional `todoStatus`/`codeLanguage`, `isQuote`,
+`isListItem`, optional `templateRemId`).
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `remId` | string | Yes | Rem ID whose features should change |
+| `isExtraCardDetail` | boolean | No | Apply/remove the Extra Card Detail powerup |
+| `todoStatus` | `"todo" \| "finished" \| "clear"` | No | Todo powerup status, or clear it |
+| `codeLanguage` | string \| null | No | Code powerup language, or null to remove |
+| `isQuote` | boolean | No | Quote flag |
+| `isListItem` | boolean | No | List-item flag |
+| `templateRemId` | string \| null | No | Template Rem to apply, or null to remove |
+
+Markdown writes (`remnote_create_note` content, `remnote_insert_children`, `remnote_replace_children`) also convert
+lines starting with `/extra` into Extra Card Detail powerup Rems and `/hint` lines nested under a card into card-hint
+metadata. Full views (`view: "full"`) expose `frontCardHint`/`backCardHint` on search/read/structured results and
+`features` plus `rawText`/`rawBackText` on `remnote_read_note`.
+
 ## remnote_insert_children
 
 Insert new child Rems under a parent without replacing existing children.
@@ -534,7 +575,9 @@ Add or remove tags using exact tag Rem IDs.
 | `removeTagRemIds` | string[] | No | Exact tag Rem IDs to remove |
 
 Use this for production tagging workflows. Name-based tag mutation is intentionally absent from the write tool surface
-because same-name Rems can exist in different branches.
+because same-name Rems can exist in different branches. Built-in powerup Rem IDs are routed through
+`addPowerup`/`removePowerup` instead of `addTag`/`removeTag` (which does not persist powerup tags); for Extra Card
+Detail, Todo, and Code prefer `remnote_set_rem_features`.
 
 ## remnote_set_property
 
@@ -775,6 +818,13 @@ Returns connection health and write-policy settings:
   "pluginVersion": "0.3.2",
   "acceptWriteOperations": true,
   "acceptReplaceOperation": false,
+  "acceptDeleteOperation": false,
+  "powerupRemIds": {
+    "x": "<Extra Card Detail powerup Rem ID>",
+    "t": "<Todo powerup Rem ID>",
+    "cd": "<Code powerup Rem ID>",
+    "at": "<Applied Templates powerup Rem ID>"
+  },
   "statistics": {
     "requestsSent": 142,
     "responsesReceived": 141,

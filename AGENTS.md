@@ -24,7 +24,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 
 ## Contract Map (Current)
 
-### External MCP Tool Surface (17)
+### External MCP Tool Surface (19)
 
 - `remnote_create_note`
 - `remnote_search`
@@ -33,8 +33,10 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote_get_media`
 - `remnote_list_children`
 - `remnote_move_note`
+- `remnote_delete_note`
 - `remnote_update_note`
 - `remnote_set_document_status`
+- `remnote_set_rem_features`
 - `remnote_insert_children`
 - `remnote_replace_children`
 - `remnote_update_tags`
@@ -53,6 +55,8 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote-cli get-media`
 - `remnote-cli list-children`
 - `remnote-cli move-note`
+- `remnote-cli delete-note`
+- `remnote-cli set-rem-features`
 - `remnote-cli update`
 - `remnote-cli set-document-status`
 - `remnote-cli insert-children`
@@ -65,8 +69,12 @@ When changing action names, payloads, or response semantics, validate this repo 
 ### Bridge Action Mapping and Compatibility
 
 - Most tools map to same conceptual bridge actions (`create_note`, `search`, `search_by_tag`, `read_note`, `get_media_locator`,
-  `list_children`, `move_note`, `update_note`, `set_document_status`, `insert_children`, `replace_children`, `update_tags`,
-  `set_property`, `append_journal`, `read_table`, `get_status`).
+  `list_children`, `move_note`, `delete_note`, `update_note`, `set_document_status`, `set_rem_features`, `insert_children`,
+  `replace_children`, `update_tags`, `set_property`, `append_journal`, `read_table`, `get_status`).
+- Bridge actions are serialized FIFO by the plugin (`get_status` exempt). Every bridge-backed tool accepts `timeoutMs`
+  (writes default 60000 ms, reads 30000 ms, max 180000 ms); a timed-out write may still complete plugin-side, so timeout
+  errors carry unknown-outcome guidance. `delete_note` additionally requires the bridge `acceptDeleteOperation` setting
+  (default off) and is dry-run by default with title/descendant-count confirmation.
 - Bridge plugin sends WebSocket `hello` with plugin version.
 - `remnote_status` enriches output with server version + optional `version_warning` for compatibility drift.
 

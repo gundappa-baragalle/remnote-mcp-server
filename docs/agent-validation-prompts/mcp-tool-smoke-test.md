@@ -20,6 +20,7 @@ This smoke test requires:
 - `remnote_list_children`
 - `remnote_update_note`
 - `remnote_set_document_status`
+- `remnote_set_rem_features`
 - `remnote_move_note`
 - `remnote_insert_children`
 - `remnote_update_tags`
@@ -31,6 +32,8 @@ This smoke test requires:
 Optional/report-only tools:
 
 - `remnote_replace_children`
+- `remnote_delete_note` (only when `remnote_status.acceptDeleteOperation` is `true`; dry-run only, never apply in this
+  smoke test)
 
 If your client can inspect the available tool list, check it first. If not, continue and report any missing tool when a
 required call fails.
@@ -121,6 +124,9 @@ Resolve all three by exact title and derive all Rem, property, field, and media 
    - Confirm the response previews old/new parent data.
    - Read or list the run note again and confirm `moveCandidateRemId` is still a direct child, proving dry-run did not
      change the Rem parent.
+   - Optionally (only if `remnote_status.acceptDeleteOperation` is `true`), dry-run `remnote_delete_note` on
+     `moveCandidateRemId` with `dryRun: true` and confirm it reports `deleted: false` with descendant counts. Never
+     apply a deletion in this smoke test.
 
 Search for the normalized exact title `Automation Bridge Advanced Table`. Ignore the optional
 `Automation Bridge Test Advanced Table` wrapper/document and stop only for missing or duplicate exact table fixtures.

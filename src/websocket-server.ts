@@ -5,8 +5,68 @@ import { checkVersionCompatibility } from './version-compat.js';
 import type { Logger } from './logger.js';
 
 export const REQUEST_TIMEOUT_MS = 15000;
-export const MAX_REQUEST_TIMEOUT_MS = 60000;
+export const MAX_REQUEST_TIMEOUT_MS = 180000;
+export const READ_REQUEST_TIMEOUT_MS = 30000;
+export const WRITE_REQUEST_TIMEOUT_MS = 60000;
 export const HELLO_TIMEOUT_MS = 2000;
+
+/** Bridge actions that mutate RemNote state. A timed-out write may still complete plugin-side. */
+export const WRITE_BRIDGE_ACTIONS = new Set([
+  'create_note',
+  'update_note',
+  'set_document_status',
+  'insert_children',
+  'replace_children',
+  'update_tags',
+  'set_property',
+  'append_journal',
+  'move_note',
+  'delete_note',
+  'set_rem_features',
+]);
+
+/** Bridge actions that only read RemNote state. */
+export const READ_BRIDGE_ACTIONS = new Set([
+  'search',
+  'search_by_tag',
+  'read_note',
+  'list_children',
+  'read_table',
+  'get_media_locator',
+]);
+
+/**
+ * Resolve the effective per-request timeout: an explicit caller-supplied
+ * timeout wins; otherwise writes default to 60s, reads to 30s, and all other
+ * actions (get_status, unknown) keep the legacy 15s default.
+ */
+export function resolveRequestTimeout(action: string, timeoutMs?: number): number {
+  if (timeoutMs !== undefined) {
+    if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_REQUEST_TIMEOUT_MS) {
+      throw new Error(
+        `Request timeout must be an integer between 1 and ${MAX_REQUEST_TIMEOUT_MS}ms`
+      );
+    }
+    return timeoutMs;
+  }
+  if (WRITE_BRIDGE_ACTIONS.has(action)) {
+    return WRITE_REQUEST_TIMEOUT_MS;
+  }
+  if (READ_BRIDGE_ACTIONS.has(action)) {
+    return READ_REQUEST_TIMEOUT_MS;
+  }
+  return REQUEST_TIMEOUT_MS;
+}
+
+function timeoutError(action: string, timeoutMs: number): Error {
+  if (WRITE_BRIDGE_ACTIONS.has(action)) {
+    return new Error(
+      `Request timeout: ${action} after ${timeoutMs}ms. Outcome unknown: the bridge may still complete this write after the timeout. ` +
+        'Verify the current state (for example with remnote_read_note or remnote_status) before retrying; do not blindly retry writes.'
+    );
+  }
+  return new Error(`Request timeout: ${action} after ${timeoutMs}ms`);
+}
 const POLICY_VIOLATION = 1008;
 const INCOMPATIBLE_BRIDGE_REASON =
   'Wrong/incompatible RemNote plugin installed. Install MCP/OpenClaw Automation Bridge matching server.';
@@ -157,18 +217,14 @@ export class WebSocketServer {
   async sendRequest(
     action: string,
     payload: Record<string, unknown>,
-    timeoutMs = REQUEST_TIMEOUT_MS
+    timeoutMs?: number
   ): Promise<unknown> {
     if (!this.isConnected()) {
       throw new Error(
         'RemNote plugin not connected. Please ensure the plugin is installed and running.'
       );
     }
-    if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_REQUEST_TIMEOUT_MS) {
-      throw new Error(
-        `Request timeout must be an integer between 1 and ${MAX_REQUEST_TIMEOUT_MS}ms`
-      );
-    }
+    const effectiveTimeoutMs = resolveRequestTimeout(action, timeoutMs);
 
     const id = randomUUID();
     const request: BridgeRequest = { id, action, payload };
@@ -184,8 +240,8 @@ export class WebSocketServer {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.pendingRequests.delete(id);
-        reject(new Error(`Request timeout: ${action}`));
-      }, timeoutMs);
+        reject(timeoutError(action, effectiveTimeoutMs));
+      }, effectiveTimeoutMs);
 
       this.pendingRequests.set(id, {
         resolve: (result) => {

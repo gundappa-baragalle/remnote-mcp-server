@@ -10,11 +10,13 @@ import {
 import { registerReadCommand } from './commands/read.js';
 import { registerUpdateCommand } from './commands/update.js';
 import {
+  registerDeleteNoteCommand,
   registerInsertChildrenCommand,
   registerMoveNoteCommand,
   registerReplaceChildrenCommand,
   registerSetDocumentStatusCommand,
   registerSetPropertyCommand,
+  registerSetRemFeaturesCommand,
   registerUpdateTagsCommand,
 } from './commands/write-actions.js';
 import { registerJournalCommand } from './commands/journal.js';
@@ -50,6 +52,8 @@ export function createProgram(version: string): Command {
   registerUpdateCommand(program);
   registerInsertChildrenCommand(program);
   registerMoveNoteCommand(program);
+  registerDeleteNoteCommand(program);
+  registerSetRemFeaturesCommand(program);
   registerSetDocumentStatusCommand(program);
   registerReplaceChildrenCommand(program);
   registerUpdateTagsCommand(program);

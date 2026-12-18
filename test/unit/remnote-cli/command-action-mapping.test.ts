@@ -699,6 +699,74 @@ describe('command bridge action mapping', () => {
     executeSpy.mockRestore();
   });
 
+  it('maps delete-note to dry-run delete_note by default', async () => {
+    const executeSpy = await runCommand(['delete-note', 'rem123']);
+    expect(executeSpy).toHaveBeenCalledWith('delete_note', {
+      remId: 'rem123',
+      dryRun: true,
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps delete-note --apply with stale-context guards', async () => {
+    const executeSpy = await runCommand([
+      'delete-note',
+      'rem123',
+      '--apply',
+      '--expected-title',
+      'Old Title',
+      '--expected-descendant-count',
+      '3',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('delete_note', {
+      remId: 'rem123',
+      dryRun: false,
+      expectedTitle: 'Old Title',
+      expectedDescendantCount: 3,
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps set-rem-features flags to set_rem_features payload', async () => {
+    const executeSpy = await runCommand([
+      'set-rem-features',
+      'rem123',
+      '--extra-card-detail',
+      '--todo-status',
+      'finished',
+      '--code-language',
+      'typescript',
+      '--quote',
+      '--no-list-item',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('set_rem_features', {
+      remId: 'rem123',
+      isExtraCardDetail: true,
+      todoStatus: 'finished',
+      codeLanguage: 'typescript',
+      isQuote: true,
+      isListItem: false,
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('maps set-rem-features clear flags to null payloads', async () => {
+    const executeSpy = await runCommand([
+      'set-rem-features',
+      'rem123',
+      '--no-extra-card-detail',
+      '--clear-code',
+      '--clear-template',
+    ]);
+    expect(executeSpy).toHaveBeenCalledWith('set_rem_features', {
+      remId: 'rem123',
+      isExtraCardDetail: false,
+      codeLanguage: null,
+      templateRemId: null,
+    });
+    executeSpy.mockRestore();
+  });
+
   it('maps set-document-status to dry-run set_document_status by default', async () => {
     const executeSpy = await runCommand([
       'set-document-status',
