@@ -1,6 +1,6 @@
 {
   "name": "remnote-mcp-server",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "description": "MCP server bridge for RemNote knowledge base",
   "type": "module",
   "main": "dist/index.js",
@@ -16,6 +16,7 @@
     "check:mcpb-tools": "tsc && node scripts/generate-mcpb-tools.mjs --check",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
+    "smoke:live:ws": "node scripts/live-ws-smoke.cjs",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build",
     "test": "vitest run",

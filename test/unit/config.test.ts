@@ -331,6 +331,26 @@ describe('Config', () => {
     });
   });
 
+  describe('WebSocket auth token configuration', () => {
+    it('defaults to no token and trims a CLI token', () => {
+      expect(getConfig({}).wsToken).toBeUndefined();
+      expect(getConfig({ wsToken: '  cli-token  ' }).wsToken).toBe('cli-token');
+    });
+
+    it('reads REMNOTE_WS_TOKEN with CLI precedence', () => {
+      process.env.REMNOTE_WS_TOKEN = 'env-token';
+      expect(getConfig({}).wsToken).toBe('env-token');
+      expect(getConfig({ wsToken: 'cli-token' }).wsToken).toBe('cli-token');
+    });
+
+    it('reads wsToken from the config file and rejects empty values', () => {
+      expect(getConfigFromToml('[server]\nwsToken = "file-token"\n').wsToken).toBe('file-token');
+      expect(() => parseConfigToml('[server]\nwsToken = ""\n')).toThrow(
+        'wsToken must not be empty'
+      );
+    });
+  });
+
   function getConfigFromToml(
     toml: string,
     cliOptions: Parameters<typeof getConfig>[0] = {}

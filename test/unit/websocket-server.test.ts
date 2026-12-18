@@ -944,3 +944,148 @@ describe('WebSocketServer - Request/Response Logging', () => {
     );
   });
 });
+
+describe('WebSocketServer - Authentication and heartbeat', () => {
+  async function startServer(options: {
+    authToken?: string;
+    heartbeatIntervalMs?: number;
+    heartbeatTimeoutMs?: number;
+  }): Promise<{ server: WebSocketServer; port: number }> {
+    const port = await getAvailablePort();
+    const server = new WebSocketServer(
+      port,
+      TEST_WS_HOST,
+      createMockLogger(),
+      TEST_SERVER_VERSION,
+      undefined,
+      undefined,
+      options
+    );
+    await server.start();
+    return { server, port };
+  }
+
+  async function sendHello(
+    port: number,
+    hello: Record<string, unknown>
+  ): Promise<{
+    client: WebSocket;
+    closed: Promise<{ code: number; reason: string }>;
+  }> {
+    const client = await openWebSocket(port);
+    const closed = new Promise<{ code: number; reason: string }>((resolve) => {
+      client.once('close', (code, reason) => resolve({ code, reason: reason.toString() }));
+    });
+    client.send(JSON.stringify(hello));
+    return { client, closed };
+  }
+
+  it('rejects hello without an auth token when the server requires one', async () => {
+    const { server, port } = await startServer({ authToken: 'secret-token' });
+    try {
+      const { client, closed } = await sendHello(port, {
+        type: 'hello',
+        version: TEST_BRIDGE_VERSION,
+      });
+      const result = await closed;
+      expect(result.code).toBe(1008);
+      expect(result.reason).toContain('Authentication failed');
+      expect(server.isConnected()).toBe(false);
+      client.close();
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('rejects hello with a wrong auth token', async () => {
+    const { server, port } = await startServer({ authToken: 'secret-token' });
+    try {
+      const { closed } = await sendHello(port, {
+        type: 'hello',
+        version: TEST_BRIDGE_VERSION,
+        authToken: 'wrong-token',
+      });
+      const result = await closed;
+      expect(result.code).toBe(1008);
+      expect(result.reason).toContain('Authentication failed');
+      expect(server.isConnected()).toBe(false);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('accepts hello with the matching auth token and serves requests', async () => {
+    const { server, port } = await startServer({ authToken: 'secret-token' });
+    try {
+      const connected = new Promise<void>((resolve) => server.onClientConnect(() => resolve()));
+      const client = await openWebSocket(port);
+      client.send(
+        JSON.stringify({
+          type: 'hello',
+          version: TEST_BRIDGE_VERSION,
+          authToken: 'secret-token',
+        })
+      );
+      await connected;
+      expect(server.isConnected()).toBe(true);
+      client.on('message', (data) => {
+        const message = JSON.parse(data.toString());
+        if (message.id && message.action) {
+          client.send(JSON.stringify({ id: message.id, result: { connected: true } }));
+        }
+      });
+      await expect(server.sendRequest('get_status', {})).resolves.toEqual({ connected: true });
+      client.close();
+      await wait(20);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('closes the connection when heartbeat pongs stop', async () => {
+    const { server, port } = await startServer({
+      heartbeatIntervalMs: 20,
+      heartbeatTimeoutMs: 50,
+    });
+    try {
+      const connected = new Promise<void>((resolve) => server.onClientConnect(() => resolve()));
+      const client = await openWebSocket(port);
+      client.send(JSON.stringify({ type: 'hello', version: TEST_BRIDGE_VERSION }));
+      await connected;
+      const closed = new Promise<{ code: number; reason: string }>((resolve) => {
+        client.once('close', (code, reason) => resolve({ code, reason: reason.toString() }));
+      });
+      const result = await closed;
+      expect(result.code).toBe(1001);
+      expect(result.reason).toBe('Heartbeat timeout');
+      expect(server.isConnected()).toBe(false);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('keeps the connection alive while the bridge answers heartbeat pings with pongs', async () => {
+    const { server, port } = await startServer({
+      heartbeatIntervalMs: 20,
+      heartbeatTimeoutMs: 50,
+    });
+    try {
+      const connected = new Promise<void>((resolve) => server.onClientConnect(() => resolve()));
+      const client = await openWebSocket(port);
+      client.on('message', (data) => {
+        const message = JSON.parse(data.toString());
+        if (message.type === 'ping') {
+          client.send(JSON.stringify({ type: 'pong' }));
+        }
+      });
+      client.send(JSON.stringify({ type: 'hello', version: TEST_BRIDGE_VERSION }));
+      await connected;
+      await wait(120);
+      expect(server.isConnected()).toBe(true);
+      client.close();
+      await wait(20);
+    } finally {
+      await server.stop();
+    }
+  });
+});

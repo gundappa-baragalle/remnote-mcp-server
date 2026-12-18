@@ -39,6 +39,10 @@ write may still complete in RemNote — verify current state before retrying and
 | `remnote_set_image_size` | Size images | Display width/height on a field or widths for descendant images |
 | `remnote_set_font_size` | Set heading size | H1/H2/H3 or clear |
 | `remnote_add_source` | Add a source | Attach an existing Rem (e.g. PDF) as a source |
+| `remnote_plan_preview` | Preview a reversible move plan | Saves a local receipt with before/after orders and content/marks/learning stamps |
+| `remnote_plan_apply` | Apply a saved move plan | Stale-plan rejection, post-write verification |
+| `remnote_plan_verify` | Verify a saved plan | Read-only state check (original/applied/partial/diverged) and stamp integrity |
+| `remnote_plan_undo` | Undo an applied plan | Restores original parent/position; refuses diverged states |
 | `remnote_insert_children` | Insert child Rems | Ordered hierarchy maintenance, tag descriptions |
 | `remnote_replace_children` | Replace direct child Rems | Explicitly approved destructive rewrites |
 | `remnote_update_tags` | Mutate tags by exact Rem ID | Production tagging workflows |
@@ -662,6 +666,51 @@ Add an existing Rem (e.g. a PDF or URL Rem) as a source of another Rem and retur
 |-----------|------|----------|-------------|
 | `remId` | string | Yes | Rem that should receive the source |
 | `sourceRemId` | string | Yes | Existing Rem ID to add as a source |
+
+## remnote_plan_preview
+
+Preview a reversible move plan without writing to RemNote. Saves a local plan receipt (mode 0600 under
+`~/.remnote-mcp-server/plans`, override with `REMNOTE_PLANS_DIR`) containing both parents' before/after child orders
+and per-child content/marks/learning stamps. The source Rem must have a parent Rem (top-level moves are rejected).
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `remId` | string | Yes | Rem ID to move |
+| `newParentRemId` | string | Yes | Destination parent Rem ID |
+| `position` | `"first" \| "last" \| "before" \| "after"` | No | Placement under the new parent (default: `last`) |
+| `siblingRemId` | string | For `before`/`after` | Sibling Rem ID in the destination |
+
+Returns `planId`, `remId`, `title`, `oldParentRemId`, `newParentRemId`, `position`, `beforeOrders`, and `afterOrders`.
+
+## remnote_plan_apply
+
+Apply a saved move plan by `planId`. Re-checks that the current state still matches the preview (stale previews are
+rejected with nothing written), performs the move, then verifies the after order and stamps. On failure it reports
+`Stopped. Verify plan <planId> before any further changes.`; already-applied plans are verified and returned with
+`alreadyApplied: true`.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `planId` | string | Yes | Plan ID from `remnote_plan_preview` |
+
+## remnote_plan_verify
+
+Read-only verification of a saved plan. Reports `phase`, `state` (`original`, `partial`, `applied`, `diverged`), `intact`,
+and `problems` (`{ id, issue }` for missing/unexpected/changed items).
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `planId` | string | Yes | Plan ID from `remnote_plan_preview` |
+
+## remnote_plan_undo
+
+Undo an applied move plan: requires the current state to exactly match the applied state (diverged or content-changed
+states are refused without writing), moves the Rem back to its original parent/position, and verifies the original
+order and stamps. Already-original plans return `alreadyRestored: true`.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `planId` | string | Yes | Plan ID from `remnote_plan_preview` |
 
 ## remnote_insert_children
 

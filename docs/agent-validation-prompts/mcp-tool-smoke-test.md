@@ -38,6 +38,8 @@ Optional/report-only tools:
 - `remnote_create_table`, `remnote_create_table_row`, `remnote_manage_portal`, `remnote_create_link_rem`,
   `remnote_set_rich_text`, `remnote_set_image_size`, `remnote_set_font_size`, `remnote_add_source` (report-only; use
   only inside throwaway test notes if exercised)
+- `remnote_plan_preview`, `remnote_plan_apply`, `remnote_plan_verify`, `remnote_plan_undo` (report-only; use only with
+  throwaway test notes and undo/clean up afterwards)
 
 If your client can inspect the available tool list, check it first. If not, continue and report any missing tool when a
 required call fails.

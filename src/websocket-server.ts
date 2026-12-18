@@ -1,5 +1,5 @@
 import { WebSocketServer as WSServer, WebSocket } from 'ws';
-import { randomUUID } from 'crypto';
+import { randomUUID, timingSafeEqual } from 'crypto';
 import { BridgeRequest, BridgeResponse, BridgeMessage } from './types/bridge.js';
 import { checkVersionCompatibility } from './version-compat.js';
 import type { Logger } from './logger.js';
@@ -9,6 +9,15 @@ export const MAX_REQUEST_TIMEOUT_MS = 180000;
 export const READ_REQUEST_TIMEOUT_MS = 30000;
 export const WRITE_REQUEST_TIMEOUT_MS = 60000;
 export const HELLO_TIMEOUT_MS = 2000;
+export const HEARTBEAT_INTERVAL_MS = 30000;
+export const HEARTBEAT_TIMEOUT_MS = 60000;
+
+export interface WebSocketServerOptions {
+  /** Require this shared secret in the bridge hello message. */
+  authToken?: string;
+  heartbeatIntervalMs?: number;
+  heartbeatTimeoutMs?: number;
+}
 
 /** Bridge actions that mutate RemNote state. A timed-out write may still complete plugin-side. */
 export const WRITE_BRIDGE_ACTIONS = new Set([
@@ -94,6 +103,11 @@ export class WebSocketServer {
   >();
   private connectCallbacks: Array<() => void> = [];
   private disconnectCallbacks: Array<() => void> = [];
+  private readonly authToken?: string;
+  private readonly heartbeatIntervalMs: number;
+  private readonly heartbeatTimeoutMs: number;
+  private heartbeatTimer: NodeJS.Timeout | null = null;
+  private lastPongAt = 0;
 
   constructor(
     port: number,
@@ -101,7 +115,8 @@ export class WebSocketServer {
     logger: Logger,
     serverVersion: string,
     requestLogger?: Logger,
-    responseLogger?: Logger
+    responseLogger?: Logger,
+    options: WebSocketServerOptions = {}
   ) {
     this.port = port;
     this.host = host;
@@ -109,6 +124,46 @@ export class WebSocketServer {
     this.serverVersion = serverVersion;
     this.requestLogger = requestLogger || null;
     this.responseLogger = responseLogger || null;
+    this.authToken = options.authToken;
+    this.heartbeatIntervalMs = options.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS;
+    this.heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS;
+  }
+
+  private tokensEqual(provided: string, expected: string): boolean {
+    const providedBuffer = Buffer.from(provided);
+    const expectedBuffer = Buffer.from(expected);
+    if (providedBuffer.length !== expectedBuffer.length) {
+      return false;
+    }
+    return timingSafeEqual(providedBuffer, expectedBuffer);
+  }
+
+  private startHeartbeat(): void {
+    this.stopHeartbeat();
+    this.lastPongAt = Date.now();
+    this.heartbeatTimer = setInterval(() => {
+      if (!this.client || this.client.readyState !== WebSocket.OPEN) {
+        return;
+      }
+      if (Date.now() - this.lastPongAt > this.heartbeatTimeoutMs) {
+        this.logger.warn('Bridge heartbeat timeout; closing connection');
+        this.client.close(1001, 'Heartbeat timeout');
+        return;
+      }
+      try {
+        this.client.send(JSON.stringify({ type: 'ping' }));
+      } catch (error) {
+        this.logger.debug({ error }, 'Failed to send heartbeat ping');
+      }
+    }, this.heartbeatIntervalMs);
+    this.heartbeatTimer.unref?.();
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
   }
 
   async start(): Promise<void> {
@@ -165,6 +220,7 @@ export class WebSocketServer {
 
         ws.on('close', () => {
           this.logger.info('WebSocket client disconnected');
+          this.stopHeartbeat();
           const wasAccepted = this.clientAccepted;
           if (this.client === ws) {
             this.client = null;
@@ -194,6 +250,7 @@ export class WebSocketServer {
 
   async stop(): Promise<void> {
     return new Promise((resolve) => {
+      this.stopHeartbeat();
       if (this.client) {
         this.client.close();
         this.client = null;
@@ -325,9 +382,22 @@ export class WebSocketServer {
           return;
         }
 
+        if (this.authToken !== undefined) {
+          const provided = typeof message.authToken === 'string' ? message.authToken : '';
+          if (!this.tokensEqual(provided, this.authToken)) {
+            this.logger.warn('Rejecting bridge connection: invalid or missing auth token');
+            this.rejectBridge(
+              'Invalid or missing bridge auth token',
+              'Authentication failed: invalid or missing bridge auth token'
+            );
+            return;
+          }
+        }
+
         this.bridgeVersion = message.version;
         this.clientAccepted = true;
         this.clearHelloTimeout();
+        this.startHeartbeat();
         this.logger.info({ bridgeVersion: message.version }, 'Bridge identified');
         this.connectCallbacks.forEach((cb) => cb());
         return;
@@ -335,6 +405,7 @@ export class WebSocketServer {
 
       // Handle pong response to ping
       if ('type' in message && message.type === 'pong') {
+        this.lastPongAt = Date.now();
         return;
       }
 

@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.0] - 2026-12-19
+
+### Added
+
+- Add optional WebSocket bridge authentication with `--ws-token <token>`, `REMNOTE_WS_TOKEN`, or
+  `[server] wsToken`: the server requires a matching `authToken` in the plugin 'hello' message
+  (constant-time comparison, rejected with close code 1008 on mismatch). Servers without a
+  configured token keep accepting legacy tokenless hellos.
+- Add a server heartbeat deadline: after the bridge identifies, the server pings it on an interval
+  and closes dead connections (1001 "Heartbeat timeout") when pongs stop (defaults: 30 s interval,
+  60 s timeout).
+- Add reversible move-plan journal tools `remnote_plan_preview`, `remnote_plan_apply`,
+  `remnote_plan_verify`, `remnote_plan_undo` and CLI commands `plan-preview`, `plan-apply`,
+  `plan-verify`, `plan-undo`. Receipts (mode 0600) persist before/after parent orders plus
+  content/marks/learning stamps under `~/.remnote-mcp-server/plans` (`REMNOTE_PLANS_DIR` override);
+  stale previews and diverged or content-changed states are refused without writing, and apply/undo
+  verify before and after the move.
+- Add `scripts/live-ws-smoke.cjs` (`npm run smoke:live:ws`): a companion-impersonating live
+  WebSocket smoke test that exercises the bridge action surface and plan journal in a throwaway
+  document and cleans up.
+
+### Changed
+
+- Update `remnote_get_playbook` (1.12.0) with reversible move-plan guidance; update tool/CLI
+  references, AGENTS contract maps, and the `remnote` skill.
+
+### Fixed
+
+- Plan stamps now ignore volatile list position and hierarchy fields (including legacy `_sourceIndex`
+  and `parentRemId`/`parentTitle`/`ancestors` in `list_children` rows) so sibling reordering and
+  cross-parent moves do not register as a content/marks/learning change.
+
 ## [0.19.0] - 2026-12-19
 
 ### Added

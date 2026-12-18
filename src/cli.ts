@@ -9,6 +9,7 @@ const packageJson = require('../package.json');
 export interface CliOptions {
   config?: string;
   wsPort?: number;
+  wsToken?: string;
   httpPort?: number;
   httpHost?: string;
   logLevel?: string;
@@ -60,6 +61,10 @@ export function parseCliArgs(): CliOptions {
       '\nCommands:\n  mcpb-path                 Print the bundled Claude Desktop MCPB extension path\n  daemon <action>           Manage background server lifecycle and macOS launchd persistence'
     )
     .option('--ws-port <number>', 'WebSocket port (default: 3002, env: REMNOTE_WS_PORT)', parsePort)
+    .option(
+      '--ws-token <token>',
+      'Shared secret required in the plugin hello (env: REMNOTE_WS_TOKEN; default: no auth)'
+    )
     .option(
       '--http-port <number>',
       'HTTP MCP port (default: 3001, env: REMNOTE_HTTP_PORT)',

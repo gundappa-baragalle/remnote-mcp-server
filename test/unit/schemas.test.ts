@@ -28,6 +28,8 @@ import {
   SetImageSizeSchema,
   SetFontSizeSchema,
   AddSourceSchema,
+  PlanMovePreviewSchema,
+  PlanIdSchema,
 } from '../../src/schemas/remnote-schemas.js';
 
 describe('CreateNoteSchema', () => {
@@ -923,6 +925,34 @@ describe('P1 tool schemas', () => {
     expect(() => SetFontSizeSchema.parse({ remId: 'rem-1', size: 'H4' })).toThrow();
     expect(() => SetFontSizeSchema.parse({ remId: 'rem-1' })).toThrow();
     expect(() => AddSourceSchema.parse({ remId: 'rem-1' })).toThrow();
+  });
+});
+
+describe('Plan schemas', () => {
+  it('should validate move plan preview inputs and sibling rules', () => {
+    expect(
+      PlanMovePreviewSchema.parse({ remId: 'rem-1', newParentRemId: 'parent-1' }).position
+    ).toBe('last');
+    expect(() =>
+      PlanMovePreviewSchema.parse({
+        remId: 'rem-1',
+        newParentRemId: 'parent-1',
+        position: 'after',
+      })
+    ).toThrow('siblingRemId is required');
+    expect(() =>
+      PlanMovePreviewSchema.parse({
+        remId: 'rem-1',
+        newParentRemId: 'parent-1',
+        position: 'first',
+        siblingRemId: 'sib-1',
+      })
+    ).toThrow('siblingRemId must not be provided');
+  });
+
+  it('should validate plan IDs', () => {
+    expect(PlanIdSchema.parse({ planId: 'abc' }).planId).toBe('abc');
+    expect(() => PlanIdSchema.parse({})).toThrow();
   });
 });
 

@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "remnote-local",
   "display_name": "RemNote Local",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "description": "Use a locally running RemNote MCP Server from Claude Desktop or Cowork without a public HTTPS tunnel.",
   "long_description": "RemNote Local is a Claude Desktop extension that exposes RemNote MCP tools over stdio and forwards calls to a local remnote-mcp-server Streamable HTTP endpoint. It can also be used by Claude Cowork in Claude Desktop when desktop extensions are enabled. Start remnote-mcp-server and keep the RemNote Automation Bridge plugin connected before using the tools.",
   "author": { "name": "Robert Spiegel", "email": "nightingale7@gmail.com" },
@@ -119,6 +119,22 @@
     {
       "name": "remnote_add_source",
       "description": "Add an existing Rem (e.g. a PDF or URL Rem) as a source of another Rem and return the current source list."
+    },
+    {
+      "name": "remnote_plan_preview",
+      "description": "Preview a move plan without writing to RemNote: snapshots both parents' child order plus content/marks/learning stamps for each child, saves a local plan receipt (plan ID), and returns before/after orders. top-level source Rems are rejected. Apply with remnote_plan_apply, inspect with remnote_plan_verify, or reverse with remnote_plan_undo."
+    },
+    {
+      "name": "remnote_plan_apply",
+      "description": "Apply a saved move plan by plan ID. Re-checks that the current state still matches the preview (stale plans are rejected with nothing written), performs the move, then verifies the after order and content/marks/learning stamps. If anything fails it reports Stopped and tells you to verify before further changes; already-applied plans are verified and returned."
+    },
+    {
+      "name": "remnote_plan_verify",
+      "description": "Read-only verification of a saved plan: reports whether RemNote is currently in the original, applied, partial, or diverged state and whether tracked content/marks/learning stamps are intact (problems list identifies missing/changed/unexpected Rems)."
+    },
+    {
+      "name": "remnote_plan_undo",
+      "description": "Undo an applied move plan by plan ID: requires the current state to exactly match the applied state (diverged or content-changed states are refused without writing), moves the Rem back to its original parent/position, and verifies the original order and stamps. Already-original plans return alreadyRestored."
     },
     {
       "name": "remnote_get_playbook",

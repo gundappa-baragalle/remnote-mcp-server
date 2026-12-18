@@ -1288,6 +1288,99 @@ export const FALLBACK_TOOLS = [
     },
   },
   {
+    name: 'remnote_plan_preview',
+    description:
+      "Preview a move plan without writing to RemNote: snapshots both parents' child order plus content/marks/learning stamps for each child, saves a local plan receipt (plan ID), and returns before/after orders. top-level source Rems are rejected. Apply with remnote_plan_apply, inspect with remnote_plan_verify, or reverse with remnote_plan_undo.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        remId: {
+          type: 'string',
+          description: 'Rem ID to move (must have a parent Rem)',
+        },
+        newParentRemId: {
+          type: 'string',
+          description: 'Destination parent Rem ID',
+        },
+        position: {
+          type: 'string',
+          enum: ['first', 'last', 'before', 'after'],
+          description: 'Placement under the new parent (default: last)',
+        },
+        siblingRemId: {
+          type: 'string',
+          description: 'Sibling Rem ID required for before/after',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (max: 180000)',
+        },
+      },
+      required: ['remId', 'newParentRemId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_plan_apply',
+    description:
+      'Apply a saved move plan by plan ID. Re-checks that the current state still matches the preview (stale plans are rejected with nothing written), performs the move, then verifies the after order and content/marks/learning stamps. If anything fails it reports Stopped and tells you to verify before further changes; already-applied plans are verified and returned.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        planId: {
+          type: 'string',
+          description: 'Plan ID returned by remnote_plan_preview',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (max: 180000)',
+        },
+      },
+      required: ['planId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_plan_verify',
+    description:
+      'Read-only verification of a saved plan: reports whether RemNote is currently in the original, applied, partial, or diverged state and whether tracked content/marks/learning stamps are intact (problems list identifies missing/changed/unexpected Rems).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        planId: {
+          type: 'string',
+          description: 'Plan ID returned by remnote_plan_preview',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (max: 180000)',
+        },
+      },
+      required: ['planId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_plan_undo',
+    description:
+      'Undo an applied move plan by plan ID: requires the current state to exactly match the applied state (diverged or content-changed states are refused without writing), moves the Rem back to its original parent/position, and verifies the original order and stamps. Already-original plans return alreadyRestored.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        planId: {
+          type: 'string',
+          description: 'Plan ID returned by remnote_plan_preview',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (max: 180000)',
+        },
+      },
+      required: ['planId'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'remnote_get_playbook',
     description:
       'Get an operations playbook for MCP agents: status-first recommendation, navigation presets, content-mode guidance, and write-safety decision tree.',

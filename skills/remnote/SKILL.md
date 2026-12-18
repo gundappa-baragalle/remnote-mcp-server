@@ -225,6 +225,11 @@ child lines under a card become card hints; paste mode does not interpret those 
   - Image size: `remnote-cli set-image-size <rem-id> --width 300 --text` or `--scope descendants --widths 250,350`
   - Heading size: `remnote-cli set-font-size <rem-id> --size H2 --text` (`--size clear` to remove)
   - Add source: `remnote-cli add-source <rem-id> <source-rem-id> --text`
+- Reversible move plans (recommended for risky reorganizations):
+  - Preview: `remnote-cli plan-preview <rem-id> --new-parent-id <parent-rem-id> --position last --text`
+  - Apply after approval: `remnote-cli plan-apply <plan-id> --text`
+  - Verify state/integrity: `remnote-cli plan-verify <plan-id> --text`
+  - Undo: `remnote-cli plan-undo <plan-id> --text`
 - Set or clear a tag/table property value by exact IDs:
   - `remnote-cli set-property <rem-id> --tag-id <tag-rem-id> --property-id <property-rem-id> --value "People" --text`
   - `remnote-cli set-property <rem-id> --tag-id <tag-rem-id> --property-id <property-rem-id> --rem-reference-id <option-rem-id> --text`
