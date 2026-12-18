@@ -23,6 +23,17 @@ import { registerJournalCommand } from './commands/journal.js';
 import { registerStatusCommand } from './commands/status.js';
 import { registerReadTableCommand } from './commands/table.js';
 import { registerGetMediaCommand } from './commands/media.js';
+import {
+  registerAddSourceCommand,
+  registerCreateLinkRemCommand,
+  registerCreateTableCommand,
+  registerCreateTableRowCommand,
+  registerManagePortalCommand,
+  registerQueryCardsCommand,
+  registerSetFontSizeCommand,
+  registerSetImageSizeCommand,
+  registerSetRichTextCommand,
+} from './commands/p1-actions.js';
 
 const require = createRequire(import.meta.url);
 const packageJson = require('../../package.json') as { version: string };
@@ -58,6 +69,15 @@ export function createProgram(version: string): Command {
   registerReplaceChildrenCommand(program);
   registerUpdateTagsCommand(program);
   registerSetPropertyCommand(program);
+  registerCreateTableCommand(program);
+  registerCreateTableRowCommand(program);
+  registerManagePortalCommand(program);
+  registerCreateLinkRemCommand(program);
+  registerQueryCardsCommand(program);
+  registerSetRichTextCommand(program);
+  registerSetImageSizeCommand(program);
+  registerSetFontSizeCommand(program);
+  registerAddSourceCommand(program);
   registerJournalCommand(program);
   registerStatusCommand(program);
   registerReadTableCommand(program);

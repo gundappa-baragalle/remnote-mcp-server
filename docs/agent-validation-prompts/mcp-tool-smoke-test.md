@@ -34,6 +34,10 @@ Optional/report-only tools:
 - `remnote_replace_children`
 - `remnote_delete_note` (only when `remnote_status.acceptDeleteOperation` is `true`; dry-run only, never apply in this
   smoke test)
+- `remnote_query_cards` (read-only: query the run note by its Rem ID and confirm a `results` array is returned)
+- `remnote_create_table`, `remnote_create_table_row`, `remnote_manage_portal`, `remnote_create_link_rem`,
+  `remnote_set_rich_text`, `remnote_set_image_size`, `remnote_set_font_size`, `remnote_add_source` (report-only; use
+  only inside throwaway test notes if exercised)
 
 If your client can inspect the available tool list, check it first. If not, continue and report any missing tool when a
 required call fails.

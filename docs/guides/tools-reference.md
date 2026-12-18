@@ -25,11 +25,20 @@ write may still complete in RemNote — verify current state before retrying and
 | `remnote_read_note` | Read note content | Retrieving details, reading hierarchies |
 | `remnote_get_media` | Retrieve managed image content | Fetching an embedded RemNote image by stable metadata ID |
 | `remnote_list_children` | List direct child Rems | Cheap branch traversal without subtree rendering |
-| `remnote_update_note` | Update note metadata | Renaming and additive/removal alias changes |
+| `remnote_update_note` | Update note metadata/content | Renaming, aliases, highlighting, typed rich-text tokens, merging |
 | `remnote_set_document_status` | Set document status | Dry-run-first document marking without removing concept/card status |
 | `remnote_move_note` | Move a Rem safely | Dry-run-first hierarchy reorganization |
 | `remnote_delete_note` | Delete a Rem and descendants | Guarded permanent deletion (dry-run default, bridge setting opt-in) |
 | `remnote_set_rem_features` | Set powerup features | Extra Card Detail, Todo, Code, quote/list-item, applied template |
+| `remnote_create_table` | Create an Advanced Table | Table/tag + property columns from name/type definitions |
+| `remnote_create_table_row` | Add a table row | Tagged row Rem with initial property values |
+| `remnote_manage_portal` | Manage portals | Create portals, add/remove Rems, read included Rems without reparenting |
+| `remnote_create_link_rem` | Create an external link Rem | http(s) link Rem with optional Title powerup text |
+| `remnote_query_cards` | Inspect flashcards | Card IDs/types, history, due/last/wrong, study states, marks, paging |
+| `remnote_set_rich_text` | Set raw rich text | Validated multi-line/formatted text elements on non-card Rems |
+| `remnote_set_image_size` | Size images | Display width/height on a field or widths for descendant images |
+| `remnote_set_font_size` | Set heading size | H1/H2/H3 or clear |
+| `remnote_add_source` | Add a source | Attach an existing Rem (e.g. PDF) as a source |
 | `remnote_insert_children` | Insert child Rems | Ordered hierarchy maintenance, tag descriptions |
 | `remnote_replace_children` | Replace direct child Rems | Explicitly approved destructive rewrites |
 | `remnote_update_tags` | Mutate tags by exact Rem ID | Production tagging workflows |
@@ -400,20 +409,28 @@ IDs, ambiguous files, unsafe paths, unsupported formats, and files that change d
 
 ## remnote_update_note
 
-Update note metadata through title, exact additive/removal alias operations, and optional text highlighting.
+Update note metadata/content through title, exact additive/removal alias operations, optional text highlighting, typed
+rich-text front/back composition, or merging another Rem into this one.
 
 ### Parameters
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `remId` | string | Yes | The Rem ID to update |
-| `title` | string | No | New title for the note |
+| `title` | string | No | New title for the note (cannot be combined with `richText`) |
 | `addAliases` | string[] | No | Aliases to add if not already present after whitespace normalization |
 | `removeAliases` | string[] | No | Aliases to remove by exact normalized, case-sensitive match |
 | `highlight` | string \| number \| null | No | Highlight color palette ID applied to the Rem text (e.g. `3`), or `null` to remove highlighting |
+| `mergeFromRemId` | string | No | Merge this source Rem into the target (keeps the source name as an alias); must differ from `remId` |
+| `richText` | token[] | No | Set the front text from typed tokens (cannot be combined with `title`) |
+| `richTextBack` | token[] | No | Set the back text (flashcard answer side) from typed tokens |
 
-At least one of `title`, `addAliases`, `removeAliases`, or `highlight` is required. Adding an existing alias and removing a missing
-alias are idempotent. The same normalized alias cannot appear in both operations.
+Rich-text tokens are objects with `type`: `text` (`value`), `rem` (`remId`), `image` (`url`, optional `width`/`height`),
+`link` (`url`, optional `value`), or `code` (`value`, optional `language`). Image and link URLs must be http(s).
+
+At least one of `title`, `addAliases`, `removeAliases`, `highlight`, `mergeFromRemId`, `richText`, or `richTextBack` is
+required. Adding an existing alias and removing a missing alias are idempotent. The same normalized alias cannot appear
+in both operations.
 
 **Notes:**
 
@@ -531,6 +548,119 @@ Markdown writes (`remnote_create_note` content, `remnote_insert_children`, `remn
 lines starting with `/extra` into Extra Card Detail powerup Rems and `/hint` lines nested under a card into card-hint
 metadata. Full views (`view: "full"`) expose `frontCardHint`/`backCardHint` on search/read/structured results and
 `features` plus `rawText`/`rawBackText` on `remnote_read_note`.
+
+## remnote_create_table
+
+Create an Advanced Table: a tag Rem, the table Rem, and property columns. Requested column types are reported via
+`typeApplied` because RemNote assigns the actual property type.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `title` | string | Yes | Table title |
+| `parentRemId` | string | No | Optional parent Rem ID |
+| `columns` | `{ name, type? }[]` | Yes | Column definitions (at least one) |
+
+## remnote_create_table_row
+
+Create a row Rem tagged with an Advanced Table, with optional initial property values keyed by exact property Rem ID.
+Property IDs are validated against the table's property children before writing.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `tableRemId` | string | Yes | Table Rem ID (from `remnote_create_table`) |
+| `title` | string | Yes | Row title |
+| `parentRemId` | string | No | Optional parent Rem ID |
+| `values` | object | No | Initial values keyed by property Rem ID: `{ kind: "text", text }`, `{ kind: "rem_reference", remId, aliasId? }`, or `{ kind: "clear" }` |
+
+## remnote_manage_portal
+
+Create a portal, add/remove Rems in it, or read its directly included Rems without changing their hierarchy. `read` works
+without write operations; other operations require writes.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `operation` | `"create" \| "add" \| "remove" \| "read"` | Yes | Portal operation |
+| `portalRemId` | string | Unless `create` | Portal Rem ID |
+| `remId` | string | For `add`/`remove` | Rem ID to include/exclude |
+| `title` | string | No | Optional portal title for `create` |
+| `parentRemId` | string | No | Optional parent Rem ID for `create` |
+
+## remnote_create_link_rem
+
+Create an external link Rem from an http(s) URL, with optional Title powerup text and parent.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `url` | string | Yes | http(s) URL |
+| `title` | string | No | Optional Title powerup text |
+| `parentRemId` | string | No | Optional parent Rem ID |
+
+## remnote_query_cards
+
+Read-only flashcard inspection under a root Rem (or directly tagged Rems of a tag). Never grades cards. Results are
+filtered rows with field selection and cursor-snapshot paging; a cursor call accepts only `cursor` and `limit`.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `rootRemId` | string | One of root/tag | Root Rem ID to traverse |
+| `tagRemId` | string | One of root/tag | Query Rems directly tagged with this tag Rem ID |
+| `scope` | `"tree" \| "children" \| "self"` | No | Traversal scope (default: `tree`) |
+| `study` | `"reviewed" \| "new" \| "mixed" \| "unknown"` | No | Filter card Rems by derived study state |
+| `mark` | `"extra" \| "legacy" \| "answer" \| "disabled" \| "multipleChoice" \| "typeAnswer" \| "list" \| "autoSort"` | No | Filter by card marker (real Extra powerup vs legacy same-name tag, etc.) |
+| `contains` | string | No | Case-insensitive substring filter on the rendered title |
+| `fields` | string[] | No | Fields to return (default: `remId`, `title`, `headline`, `cardDirection`, `study`, `cards`) |
+| `limit` | number | No | Maximum results per page (1–150, default: 50) |
+| `cursor` | string | No | Opaque cursor from a previous page (pass only `cursor` and `limit`) |
+
+Card entries include `cardId`, `remId`, `type`, `createdAt`, `lastRepetitionTime`, `nextRepetitionTime`,
+`timesWrongInRow`, `reviewed`, `repetitions`, and `historyIncomplete`; `history` adds per-card repetition histories.
+Study states are derived from graded repetition history: `reviewed`, `new`, `mixed`, or `unknown` (incomplete/uncertain
+history).
+
+## remnote_set_rich_text
+
+Replace a non-card Rem's text with validated raw rich-text elements: plain strings (may contain `\n` for multi-line
+Rems) and `{ i: "m", text, b/l/u/code/sup/sub/h/tc/url/language }` formatted text elements. Refuses Rems holding
+flashcard data (back text, cloze `cId`, or occlusion blocks).
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `remId` | string | Yes | Rem ID whose text should be replaced |
+| `richText` | `(string \| element)[]` | Yes | Non-empty array of raw rich-text elements |
+
+## remnote_set_image_size
+
+Set image display geometry. `scope: "rem"` resizes images in one Rem's `text` or `backText` field (`width` plus optional
+`height`; proportional height when omitted and the image had dimensions). `scope: "descendants"` assigns widths in
+document order to descendants whose first image has no width yet, skipping card-data Rems. Non-image elements are
+preserved untouched.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `remId` | string | Yes | Rem ID (image holder, or root for descendants) |
+| `scope` | `"rem" \| "descendants"` | No | Default: `rem` |
+| `field` | `"text" \| "backText"` | No | Field for scope `rem` (default: `text`) |
+| `width` | number | Scope `rem` | Display width |
+| `height` | number | No | Optional display height |
+| `widths` | number[] | Scope `descendants` | Widths per unsized descendant image in document order |
+
+## remnote_set_font_size
+
+Set or clear a Rem's heading font size.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `remId` | string | Yes | Rem ID |
+| `size` | `"H1" \| "H2" \| "H3" \| null` | Yes | Heading size, or `null` to clear |
+
+## remnote_add_source
+
+Add an existing Rem (e.g. a PDF or URL Rem) as a source of another Rem and return the current source list.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `remId` | string | Yes | Rem that should receive the source |
+| `sourceRemId` | string | Yes | Existing Rem ID to add as a source |
 
 ## remnote_insert_children
 

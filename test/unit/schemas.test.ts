@@ -19,6 +19,15 @@ import {
   ReadTableSchema,
   DeleteNoteSchema,
   SetRemFeaturesSchema,
+  CreateTableSchema,
+  CreateTableRowSchema,
+  ManagePortalSchema,
+  CreateLinkRemSchema,
+  QueryCardsSchema,
+  SetRichTextSchema,
+  SetImageSizeSchema,
+  SetFontSizeSchema,
+  AddSourceSchema,
 } from '../../src/schemas/remnote-schemas.js';
 
 describe('CreateNoteSchema', () => {
@@ -773,6 +782,147 @@ describe('SetRemFeaturesSchema', () => {
 
   it('should reject invalid todoStatus values', () => {
     expect(() => SetRemFeaturesSchema.parse({ remId: 'rem-456', todoStatus: 'done' })).toThrow();
+  });
+});
+
+describe('UpdateNoteSchema P1 extensions', () => {
+  it('should validate mergeFromRemId, richText, and richTextBack', () => {
+    const merged = UpdateNoteSchema.parse({ remId: 'rem-1', mergeFromRemId: 'source-1' });
+    expect(merged.mergeFromRemId).toBe('source-1');
+
+    const rich = UpdateNoteSchema.parse({
+      remId: 'rem-1',
+      richText: [
+        { type: 'text', value: 'See ' },
+        { type: 'rem', remId: 'target-1' },
+        { type: 'image', url: 'https://example.com/a.png', width: 320 },
+        { type: 'link', url: 'https://example.com', value: 'Docs' },
+        { type: 'code', value: 'print(1)', language: 'python' },
+      ],
+      richTextBack: [{ type: 'text', value: 'Answer' }],
+    });
+    expect(rich.richText).toHaveLength(5);
+  });
+
+  it('should reject combining title and richText and require an operation', () => {
+    expect(() =>
+      UpdateNoteSchema.parse({
+        remId: 'rem-1',
+        title: 'T',
+        richText: [{ type: 'text', value: 'x' }],
+      })
+    ).toThrow('richText and title cannot be used together');
+    expect(() => UpdateNoteSchema.parse({ remId: 'rem-1', richText: [] })).toThrow();
+    expect(() =>
+      UpdateNoteSchema.parse({ remId: 'rem-1', richText: [{ type: 'bogus', value: 'x' }] })
+    ).toThrow();
+  });
+});
+
+describe('P1 tool schemas', () => {
+  it('should validate create_table and require columns', () => {
+    expect(
+      CreateTableSchema.parse({
+        title: 'Projects',
+        columns: [{ name: 'Status', type: 'text' }, { name: 'Score' }],
+      }).columns
+    ).toHaveLength(2);
+    expect(() => CreateTableSchema.parse({ title: 'Projects', columns: [] })).toThrow();
+  });
+
+  it('should validate create_table_row values keyed by property ID', () => {
+    const parsed = CreateTableRowSchema.parse({
+      tableRemId: 'table-1',
+      title: 'Row',
+      values: { 'prop-1': { kind: 'text', text: 'Active' } },
+    });
+    expect(parsed.values?.['prop-1']).toEqual({ kind: 'text', text: 'Active' });
+    expect(() =>
+      CreateTableRowSchema.parse({
+        tableRemId: 'table-1',
+        title: 'Row',
+        values: { p: { kind: 'bad' } },
+      })
+    ).toThrow();
+  });
+
+  it('should validate manage_portal operation requirements', () => {
+    expect(
+      ManagePortalSchema.parse({ operation: 'read', portalRemId: 'portal-1' }).portalRemId
+    ).toBe('portal-1');
+    expect(ManagePortalSchema.parse({ operation: 'create', title: 'Portal' }).operation).toBe(
+      'create'
+    );
+    expect(() => ManagePortalSchema.parse({ operation: 'read' })).toThrow(
+      'portalRemId is required'
+    );
+    expect(() => ManagePortalSchema.parse({ operation: 'add', portalRemId: 'portal-1' })).toThrow(
+      'remId is required'
+    );
+    expect(() => ManagePortalSchema.parse({ operation: 'create', remId: 'rem-1' })).not.toThrow();
+  });
+
+  it('should validate create_link_rem and add_source', () => {
+    expect(CreateLinkRemSchema.parse({ url: 'https://example.com' }).url).toBe(
+      'https://example.com'
+    );
+    expect(() => CreateLinkRemSchema.parse({})).toThrow();
+    expect(AddSourceSchema.parse({ remId: 'rem-1', sourceRemId: 'pdf-1' }).sourceRemId).toBe(
+      'pdf-1'
+    );
+  });
+
+  it('should validate query_cards root/tag exclusivity and cursor isolation', () => {
+    const parsed = QueryCardsSchema.parse({ rootRemId: 'root-1' });
+    expect(parsed.limit).toBe(50);
+    expect(() => QueryCardsSchema.parse({})).toThrow('exactly one of rootRemId or tagRemId');
+    expect(() => QueryCardsSchema.parse({ rootRemId: 'root-1', tagRemId: 'tag-1' })).toThrow(
+      'exactly one of rootRemId or tagRemId'
+    );
+    expect(
+      QueryCardsSchema.parse({ tagRemId: 'tag-1', mark: 'extra', fields: ['remId'] }).mark
+    ).toBe('extra');
+    expect(QueryCardsSchema.parse({ cursor: 'query_cards:v1:id:2', limit: 10 }).limit).toBe(10);
+    expect(() =>
+      QueryCardsSchema.parse({ cursor: 'query_cards:v1:id:2', rootRemId: 'root-1' })
+    ).toThrow('When cursor is provided, pass only cursor and optional limit');
+  });
+
+  it('should validate set_rich_text raw elements', () => {
+    const parsed = SetRichTextSchema.parse({
+      remId: 'rem-1',
+      richText: ['plain', { i: 'm', text: 'bold', b: true, h: 3 }],
+    });
+    expect(parsed.richText).toHaveLength(2);
+    expect(() =>
+      SetRichTextSchema.parse({ remId: 'rem-1', richText: [{ i: 'm', text: 'x', cId: 'bad' }] })
+    ).toThrow();
+    expect(() => SetRichTextSchema.parse({ remId: 'rem-1', richText: [] })).toThrow();
+  });
+
+  it('should validate set_image_size scope-specific requirements', () => {
+    expect(SetImageSizeSchema.parse({ remId: 'rem-1', width: 300 })).toMatchObject({
+      scope: 'rem',
+      width: 300,
+    });
+    expect(() => SetImageSizeSchema.parse({ remId: 'rem-1' })).toThrow('width is required');
+    expect(() => SetImageSizeSchema.parse({ remId: 'rem-1', scope: 'descendants' })).toThrow(
+      'widths is required'
+    );
+    expect(
+      SetImageSizeSchema.parse({ remId: 'root-1', scope: 'descendants', widths: [100, 200] }).widths
+    ).toEqual([100, 200]);
+    expect(() =>
+      SetImageSizeSchema.parse({ remId: 'root-1', scope: 'descendants', widths: [100], width: 50 })
+    ).toThrow('accepts widths only');
+  });
+
+  it('should validate set_font_size and add_source', () => {
+    expect(SetFontSizeSchema.parse({ remId: 'rem-1', size: 'H1' }).size).toBe('H1');
+    expect(SetFontSizeSchema.parse({ remId: 'rem-1', size: null }).size).toBeNull();
+    expect(() => SetFontSizeSchema.parse({ remId: 'rem-1', size: 'H4' })).toThrow();
+    expect(() => SetFontSizeSchema.parse({ remId: 'rem-1' })).toThrow();
+    expect(() => AddSourceSchema.parse({ remId: 'rem-1' })).toThrow();
   });
 });
 
