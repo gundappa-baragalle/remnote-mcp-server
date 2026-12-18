@@ -297,7 +297,12 @@ export function createPlanService(
     for (const row of rows) {
       if (!row || typeof row.remId !== 'string') continue;
       order.push(row.remId);
-      stamps[row.remId] = sha256({ list: row, query: queryRows.get(row.remId) ?? null });
+      // Strip volatile position fields (older bridges include the child's
+      // list index as `_sourceIndex`); stamps must only cover content/marks/
+      // learning data, never list position.
+      const stableRow: Record<string, unknown> = { ...row };
+      delete stableRow._sourceIndex;
+      stamps[row.remId] = sha256({ list: stableRow, query: queryRows.get(row.remId) ?? null });
     }
     return { parentRemId, order, stamps };
   }

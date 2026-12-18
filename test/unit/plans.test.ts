@@ -33,13 +33,17 @@ function createFakeBridge(): FakeBridge {
       const parent = payload.parentRemId as string;
       const order = parents.get(parent);
       if (!order) throw new Error(`Parent not found: ${parent}`);
-      const rows = order.map((id) => ({
+      const rows = order.map((id, index) => ({
         remId: id,
         title: titles.get(id) ?? id,
         headline: titles.get(id) ?? id,
         remType: 'text',
         tags: [],
         marker: content.get(id) ?? 'v1',
+        // Older bridge list_children rows carry the volatile list index; plan
+        // stamps must ignore it so sibling reordering does not look like a
+        // content change.
+        _sourceIndex: index,
       }));
       return { children: rows, hasMore: false, totalChildren: rows.length };
     }

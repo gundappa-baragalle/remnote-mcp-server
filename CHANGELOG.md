@@ -31,6 +31,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Update `remnote_get_playbook` (1.12.0) with reversible move-plan guidance; update tool/CLI
   references, AGENTS contract maps, and the `remnote` skill.
 
+### Fixed
+
+- Plan stamps now ignore volatile list position fields (including legacy `_sourceIndex` values in
+  `list_children` rows) so sibling reordering does not register as a content/marks/learning change.
+
 ## [0.19.0] - 2026-12-19
 
 ### Added
