@@ -24,7 +24,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 
 ## Contract Map (Current)
 
-### External MCP Tool Surface (28)
+### External MCP Tool Surface (32)
 
 - `remnote_create_note`
 - `remnote_search`
@@ -46,6 +46,10 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote_set_image_size`
 - `remnote_set_font_size`
 - `remnote_add_source`
+- `remnote_plan_preview`
+- `remnote_plan_apply`
+- `remnote_plan_verify`
+- `remnote_plan_undo`
 - `remnote_insert_children`
 - `remnote_replace_children`
 - `remnote_update_tags`
@@ -75,6 +79,10 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote-cli set-image-size`
 - `remnote-cli set-font-size`
 - `remnote-cli add-source`
+- `remnote-cli plan-preview`
+- `remnote-cli plan-apply`
+- `remnote-cli plan-verify`
+- `remnote-cli plan-undo`
 - `remnote-cli update`
 - `remnote-cli set-document-status`
 - `remnote-cli insert-children`
@@ -95,6 +103,13 @@ When changing action names, payloads, or response semantics, validate this repo 
   (writes default 60000 ms, reads 30000 ms, max 180000 ms); a timed-out write may still complete plugin-side, so timeout
   errors carry unknown-outcome guidance. `delete_note` additionally requires the bridge `acceptDeleteOperation` setting
   (default off) and is dry-run by default with title/descendant-count confirmation.
+- Bridge plugin sends WebSocket `hello` with plugin version and, when configured, `authToken` matching the server
+  `--ws-token` / `REMNOTE_WS_TOKEN` / `[server] wsToken` option; when no server token is configured, tokenless hellos are
+  accepted. After hello, the server heartbeat closes connections that stop answering pongs (defaults 30 s interval /
+  60 s timeout).
+- Plan journal tools (`remnote_plan_*`) are server-side receipts persisted under `~/.remnote-mcp-server/plans`
+  (`REMNOTE_PLANS_DIR` override) that call bridge `list_children`/`query_cards`/`move_note`. Preview/verify never write
+  to RemNote; apply/undo require write operations at the bridge and verify before/after.
 - Bridge plugin sends WebSocket `hello` with plugin version.
 - `remnote_status` enriches output with server version + optional `version_warning` for compatibility drift.
 
@@ -115,6 +130,8 @@ Projects are still `0.x`; prefer the same minor line across bridge and server pa
   local HTTP server is unavailable
 - `scripts/generate-mcpb-tools.mjs` - generates MCPB manifest tools and fallback metadata from canonical server tool
   definitions
+- `src/plans.ts` - reversible move-plan journal (preview/apply/verify/undo receipts)
+- `scripts/live-ws-smoke.cjs` - companion-impersonating live WebSocket smoke test (`npm run smoke:live:ws`)
 - `src/version-compat.ts` - 0.x compatibility checks
 
 Primary docs for deeper context:

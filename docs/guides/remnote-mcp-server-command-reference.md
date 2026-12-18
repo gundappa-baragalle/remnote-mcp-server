@@ -348,6 +348,18 @@ Output:
 
 ## Environment Variables
 
+### --ws-token
+
+Require a shared secret in the RemNote bridge plugin's `hello` message. Set the same value in the plugin setting
+**WebSocket auth token**; when configured, hellos without a matching token are rejected (close code 1008).
+When omitted, tokenless hellos are accepted as before.
+
+**Default:** none **Environment variable:** `REMNOTE_WS_TOKEN` **TOML:** `[server] wsToken = "secret"`
+
+```bash
+remnote-mcp-server --ws-token "my-shared-secret"
+```
+
 Port and HTTP host options can be set via environment variables as an alternative to CLI flags or the TOML config file.
 
 | Environment Variable | CLI Flag | Default |
@@ -355,6 +367,7 @@ Port and HTTP host options can be set via environment variables as an alternativ
 | `REMNOTE_HTTP_PORT` | `--http-port` | 3001 |
 | `REMNOTE_HTTP_HOST` | `--http-host` | 127.0.0.1 |
 | `REMNOTE_WS_PORT` | `--ws-port` | 3002 |
+| `REMNOTE_WS_TOKEN` | `--ws-token` | (none) |
 | `REMNOTE_MEDIA_ROOTS` | repeatable `--media-root` | discovered `~/remnote/remnote-*/files` roots |
 
 **Precedence (highest to lowest):**

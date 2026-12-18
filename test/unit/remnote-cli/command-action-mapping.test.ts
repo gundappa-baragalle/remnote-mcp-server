@@ -949,6 +949,37 @@ describe('command bridge action mapping', () => {
     sourceSpy.mockRestore();
   });
 
+  it('maps plan-preview, plan-apply, plan-verify, and plan-undo commands', async () => {
+    const previewSpy = await runCommand([
+      'plan-preview',
+      'rem123',
+      '--new-parent-id',
+      'parent456',
+      '--position',
+      'after',
+      '--sibling-rem-id',
+      'sib789',
+    ]);
+    expect(previewSpy).toHaveBeenCalledWith('plan_preview', {
+      remId: 'rem123',
+      newParentRemId: 'parent456',
+      position: 'after',
+      siblingRemId: 'sib789',
+    });
+    previewSpy.mockRestore();
+
+    const planId = '11111111-2222-4333-8444-555555555555';
+    for (const [command, action] of [
+      ['plan-apply', 'plan_apply'],
+      ['plan-verify', 'plan_verify'],
+      ['plan-undo', 'plan_undo'],
+    ] as const) {
+      const spy = await runCommand([command, planId]);
+      expect(spy).toHaveBeenCalledWith(action, { planId });
+      spy.mockRestore();
+    }
+  });
+
   it('maps set-document-status to dry-run set_document_status by default', async () => {
     const executeSpy = await runCommand([
       'set-document-status',

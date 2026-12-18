@@ -865,3 +865,38 @@ export const AddSourceSchema = z
     timeoutMs: TimeoutMsSchema,
   })
   .strict();
+
+export const PlanMovePreviewSchema = z
+  .object({
+    remId: z.string().min(1).describe('Rem ID to move (must have a parent Rem)'),
+    newParentRemId: z.string().min(1).describe('Destination parent Rem ID'),
+    position: InsertChildrenPositionSchema.default('last').describe(
+      'Placement under the new parent (default: last)'
+    ),
+    siblingRemId: z.string().optional().describe('Sibling Rem ID required for before/after'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if ((value.position === 'before' || value.position === 'after') && !value.siblingRemId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `siblingRemId is required when position is ${value.position}`,
+        path: ['siblingRemId'],
+      });
+    }
+    if ((value.position === 'first' || value.position === 'last') && value.siblingRemId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `siblingRemId must not be provided when position is ${value.position}`,
+        path: ['siblingRemId'],
+      });
+    }
+  });
+
+export const PlanIdSchema = z
+  .object({
+    planId: z.string().min(1).describe('Plan ID returned by remnote_plan_preview'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict();

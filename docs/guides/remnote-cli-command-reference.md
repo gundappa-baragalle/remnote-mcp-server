@@ -561,6 +561,44 @@ Add an existing Rem (e.g. a PDF) as a source of another Rem.
 remnote-cli add-source <rem-id> <source-rem-id>
 ```
 
+## plan-preview
+
+Preview a reversible move plan and save a local plan receipt (no RemNote writes).
+
+```bash
+remnote-cli plan-preview <rem-id> --new-parent-id <parent-rem-id> --position after --sibling-rem-id <sibling-rem-id>
+```
+
+| Option                    | Default | Description                                  |
+| ------------------------- | ------- | -------------------------------------------- |
+| `--new-parent-id <id>`    | none    | Destination parent Rem ID (required)         |
+| `--position <position>`   | `last`  | `first`, `last`, `before`, or `after`        |
+| `--sibling-rem-id <id>`   | none    | Required for `before` and `after`            |
+
+## plan-apply
+
+Apply a saved plan by ID (rejects stale plans; verifies before and after).
+
+```bash
+remnote-cli plan-apply <plan-id> --text
+```
+
+## plan-verify
+
+Verify a saved plan state (read-only): `original`, `partial`, `applied`, or `diverged`, plus stamp integrity problems.
+
+```bash
+remnote-cli plan-verify <plan-id> --text
+```
+
+## plan-undo
+
+Undo an applied plan by ID (restores original parent/position; refuses diverged or content-changed states).
+
+```bash
+remnote-cli plan-undo <plan-id> --text
+```
+
 ## replace-children
 
 Replace all direct content child Rems under a parent while preserving parent identity, title, aliases, document status,

@@ -49,7 +49,8 @@ async function main() {
     logger,
     packageJson.version,
     requestLogger,
-    responseLogger
+    responseLogger,
+    { authToken: config.wsToken }
   );
 
   // Log connection status

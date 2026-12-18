@@ -505,14 +505,14 @@ describe('Tool Registration', () => {
     expect(mockServer.hasHandler(ListToolsRequestSchema)).toBe(true);
   });
 
-  it('should return all 28 tools in list', async () => {
+  it('should return all 32 tools in list', async () => {
     registerAllTools(mockServer as never, mockWsServer as never, createMockLogger());
 
     const result = (await mockServer.callHandler(ListToolsRequestSchema, {})) as {
       tools: unknown[];
     };
 
-    expect(result.tools).toHaveLength(28);
+    expect(result.tools).toHaveLength(32);
   });
 
   it('should advertise timeoutMs on bridge-backed tool inputs only', () => {
@@ -556,6 +556,10 @@ describe('Tool Registration', () => {
     expect(names).toContain('remnote_set_image_size');
     expect(names).toContain('remnote_set_font_size');
     expect(names).toContain('remnote_add_source');
+    expect(names).toContain('remnote_plan_preview');
+    expect(names).toContain('remnote_plan_apply');
+    expect(names).toContain('remnote_plan_verify');
+    expect(names).toContain('remnote_plan_undo');
     expect(names).toContain('remnote_set_property');
     expect(names).toContain('remnote_append_journal');
     expect(names).toContain('remnote_get_playbook');
@@ -1524,7 +1528,7 @@ describe('Tool Handlers - get_playbook', () => {
       params: { name: 'remnote_get_playbook', arguments: {} },
     })) as ToolSuccessResult;
 
-    expect(result.structuredContent?.playbookVersion).toBe('1.11.0');
+    expect(result.structuredContent?.playbookVersion).toBe('1.12.0');
     expect(Array.isArray(result.structuredContent?.decisionTree)).toBe(true);
     expect((result.structuredContent?.decisionTree as unknown[])?.length).toBeGreaterThan(0);
     expect(result.structuredContent?.decisionTree).toContain(
@@ -2031,5 +2035,118 @@ describe('Tool Handlers - P1 capabilities', () => {
 
     expect(result.isError).toBe(true);
     expect(mockWsServer.sendRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('Tool Handlers - plan journal', () => {
+  it('should preview, apply, verify, and undo a move plan through MCP tools', async () => {
+    const plansDir = await mkdtemp(join(tmpdir(), 'remnote-tools-plans-'));
+    const previous = process.env.REMNOTE_PLANS_DIR;
+    process.env.REMNOTE_PLANS_DIR = plansDir;
+    try {
+      const parents = new Map<string, string[]>([
+        ['parentA', ['a1', 'a2']],
+        ['parentB', ['b1']],
+      ]);
+      const titles: Record<string, string> = { a1: 'A1', a2: 'A2', b1: 'B1' };
+      const sendRequest = vi.fn(async (action: string, payload: Record<string, unknown>) => {
+        if (action === 'list_children') {
+          const order = parents.get(String(payload.parentRemId)) ?? [];
+          return {
+            children: order.map((id) => ({
+              remId: id,
+              title: titles[id] ?? id,
+              headline: titles[id] ?? id,
+              remType: 'text',
+              tags: [],
+            })),
+            hasMore: false,
+            totalChildren: order.length,
+          };
+        }
+        if (action === 'query_cards') {
+          const order = parents.get(String(payload.rootRemId)) ?? [];
+          return {
+            results: order.map((id) => ({
+              remId: id,
+              cards: [],
+              history: [],
+              marks: {},
+              tags: [],
+            })),
+            hasMore: false,
+            scanned: order.length,
+            totalResults: order.length,
+          };
+        }
+        if (action === 'move_note') {
+          const remId = String(payload.remId);
+          const newParent = String(payload.newParentRemId);
+          let oldParent: string | undefined;
+          for (const [parentId, order] of parents) {
+            if (order.includes(remId)) oldParent = parentId;
+          }
+          if (payload.dryRun !== false) {
+            return {
+              dryRun: true,
+              title: titles[remId],
+              oldParentRemId: oldParent,
+              newParentRemId: newParent,
+              position: payload.position ?? 'last',
+            };
+          }
+          parents.set(
+            oldParent!,
+            parents.get(oldParent!)!.filter((id) => id !== remId)
+          );
+          const base = [...parents.get(newParent)!];
+          const index = payload.position === 'first' ? 0 : base.length;
+          base.splice(index, 0, remId);
+          parents.set(newParent, base);
+          return { dryRun: false, remId, title: titles[remId], newParentRemId: newParent };
+        }
+        throw new Error(`Unexpected action: ${action}`);
+      });
+      const server = new MockMCPServer();
+      registerAllTools(server as never, { sendRequest } as never, createMockLogger() as never);
+      const call = async (name: string, args: Record<string, unknown>) =>
+        (await server.callHandler(CallToolRequestSchema, {
+          params: { name, arguments: args },
+        })) as ToolSuccessResult;
+
+      const preview = await call('remnote_plan_preview', {
+        remId: 'a1',
+        newParentRemId: 'parentB',
+        position: 'first',
+      });
+      expect(preview.isError).toBeUndefined();
+      const planId = preview.structuredContent?.planId as string;
+      expect(planId).toBeTruthy();
+
+      expect((await call('remnote_plan_verify', { planId })).structuredContent).toMatchObject({
+        state: 'original',
+        intact: true,
+      });
+      expect((await call('remnote_plan_apply', { planId })).structuredContent).toMatchObject({
+        phase: 'applied',
+        state: 'applied',
+        intact: true,
+      });
+      expect((await call('remnote_plan_verify', { planId })).structuredContent).toMatchObject({
+        state: 'applied',
+        intact: true,
+      });
+      expect((await call('remnote_plan_undo', { planId })).structuredContent).toMatchObject({
+        phase: 'restored',
+        state: 'original',
+        intact: true,
+      });
+      expect(parents.get('parentA')).toEqual(['a1', 'a2']);
+      expect(parents.get('parentB')).toEqual(['b1']);
+    } finally {
+      if (previous === undefined) delete process.env.REMNOTE_PLANS_DIR;
+      else process.env.REMNOTE_PLANS_DIR = previous;
+      await rm(plansDir, { recursive: true, force: true });
+    }
   });
 });

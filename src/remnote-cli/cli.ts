@@ -34,6 +34,12 @@ import {
   registerSetImageSizeCommand,
   registerSetRichTextCommand,
 } from './commands/p1-actions.js';
+import {
+  registerPlanApplyCommand,
+  registerPlanPreviewCommand,
+  registerPlanUndoCommand,
+  registerPlanVerifyCommand,
+} from './commands/plan-actions.js';
 
 const require = createRequire(import.meta.url);
 const packageJson = require('../../package.json') as { version: string };
@@ -78,6 +84,10 @@ export function createProgram(version: string): Command {
   registerSetImageSizeCommand(program);
   registerSetFontSizeCommand(program);
   registerAddSourceCommand(program);
+  registerPlanPreviewCommand(program);
+  registerPlanApplyCommand(program);
+  registerPlanVerifyCommand(program);
+  registerPlanUndoCommand(program);
   registerJournalCommand(program);
   registerStatusCommand(program);
   registerReadTableCommand(program);

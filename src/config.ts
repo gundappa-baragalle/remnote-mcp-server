@@ -6,6 +6,7 @@ import type { CliOptions } from './cli.js';
 export interface ServerConfig {
   wsPort: number;
   wsHost: string;
+  wsToken?: string;
   httpPort: number;
   httpHost: string;
   logLevel: string;
@@ -77,6 +78,9 @@ export function getConfig(
   const wsHost = '127.0.0.1';
   const httpHost =
     cliOptions.httpHost ?? process.env.REMNOTE_HTTP_HOST ?? configOptions.httpHost ?? '127.0.0.1';
+  const wsTokenRaw = cliOptions.wsToken ?? process.env.REMNOTE_WS_TOKEN ?? configOptions.wsToken;
+  const wsToken =
+    typeof wsTokenRaw === 'string' && wsTokenRaw.trim() ? wsTokenRaw.trim() : undefined;
 
   // Validate port conflicts
   if (wsPort === httpPort) {
@@ -108,6 +112,7 @@ export function getConfig(
   return {
     wsPort,
     wsHost,
+    ...(wsToken !== undefined ? { wsToken } : {}),
     httpPort,
     httpHost,
     logLevel,
@@ -207,6 +212,14 @@ function assignConfigValue(
     case 'httpPort':
       config.server.httpPort = expectPort(value, filePath, lineNumber, key);
       return;
+    case 'wsToken': {
+      const token = expectString(value, filePath, lineNumber, key).trim();
+      if (!token) {
+        throw new Error(`${filePath}:${lineNumber}: wsToken must not be empty`);
+      }
+      config.server.wsToken = token;
+      return;
+    }
     case 'httpHost':
       config.server.httpHost = validateHost(
         expectString(value, filePath, lineNumber, key),

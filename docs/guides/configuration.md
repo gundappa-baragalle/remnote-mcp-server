@@ -162,6 +162,7 @@ You can customize server ports and host binding via environment variables.
 - `REMNOTE_HTTP_PORT` - HTTP MCP server port (default: 3001)
 - `REMNOTE_HTTP_HOST` - HTTP server bind address (default: 127.0.0.1)
 - `REMNOTE_WS_PORT` - WebSocket server port (default: 3002)
+- `REMNOTE_WS_TOKEN` - Optional shared secret required in the bridge hello for WebSocket authentication (default: none)
 - `REMNOTE_MEDIA_ROOTS` - Allowed RemNote media roots, separated by the platform path delimiter. When unset, the
   server discovers existing `~/remnote/remnote-*/files` directories.
 
