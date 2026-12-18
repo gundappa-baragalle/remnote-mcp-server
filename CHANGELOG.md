@@ -33,8 +33,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- Plan stamps now ignore volatile list position fields (including legacy `_sourceIndex` values in
-  `list_children` rows) so sibling reordering does not register as a content/marks/learning change.
+- Plan stamps now ignore volatile list position and hierarchy fields (including legacy `_sourceIndex`
+  and `parentRemId`/`parentTitle`/`ancestors` in `list_children` rows) so sibling reordering and
+  cross-parent moves do not register as a content/marks/learning change.
 
 ## [0.19.0] - 2026-12-19
 

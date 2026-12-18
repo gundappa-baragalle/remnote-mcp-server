@@ -40,10 +40,13 @@ function createFakeBridge(): FakeBridge {
         remType: 'text',
         tags: [],
         marker: content.get(id) ?? 'v1',
-        // Older bridge list_children rows carry the volatile list index; plan
-        // stamps must ignore it so sibling reordering does not look like a
-        // content change.
+        // list_children rows carry volatile position/hierarchy fields (the
+        // child list index and parent context); plan stamps must ignore them so
+        // sibling reordering and cross-parent moves do not look like content
+        // changes.
         _sourceIndex: index,
+        parentRemId: parent,
+        parentTitle: parent,
       }));
       return { children: rows, hasMore: false, totalChildren: rows.length };
     }

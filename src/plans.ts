@@ -106,6 +106,18 @@ interface ListChildrenRow {
 const PLAN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE_LIMIT = 150;
 const STAMP_QUERY_FIELDS = ['remId', 'cards', 'history', 'marks', 'tags'];
+/**
+ * Fields in list_children rows that describe position/hierarchy instead of
+ * the Rem's own content/marks/learning data. A move changes them legitimately
+ * (parent context for cross-parent moves, `_sourceIndex` for sibling order).
+ */
+const VOLATILE_LIST_ROW_FIELDS = [
+  '_sourceIndex',
+  'parentRemId',
+  'parentTitle',
+  'ancestors',
+  'ancestorsTruncated',
+];
 
 function sha256(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -297,11 +309,12 @@ export function createPlanService(
     for (const row of rows) {
       if (!row || typeof row.remId !== 'string') continue;
       order.push(row.remId);
-      // Strip volatile position fields (older bridges include the child's
-      // list index as `_sourceIndex`); stamps must only cover content/marks/
-      // learning data, never list position.
+      // Stamps must only cover content/marks/learning data, never list
+      // position or parent-hierarchy context (which a move changes).
       const stableRow: Record<string, unknown> = { ...row };
-      delete stableRow._sourceIndex;
+      for (const field of VOLATILE_LIST_ROW_FIELDS) {
+        delete stableRow[field];
+      }
       stamps[row.remId] = sha256({ list: stableRow, query: queryRows.get(row.remId) ?? null });
     }
     return { parentRemId, order, stamps };
