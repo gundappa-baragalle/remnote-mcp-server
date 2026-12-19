@@ -273,7 +273,8 @@ async function runChecks() {
 
     const sourceInsert = await request('insert_children', {
       parentRemId: docId,
-      content: 'Merge target\nMerge source\nRich target\nSource PDF\nImage parent\nChild A\nChild B',
+      content:
+        '- Merge target\n- Merge source\n- Rich target\n- Source PDF\n- Image parent\n  - Child A\n  - Child B',
       position: 'last',
     });
     const [mergeTargetId, mergeSourceId, richId, sourcePdfId, imageParentId, childAId, childBId] =
