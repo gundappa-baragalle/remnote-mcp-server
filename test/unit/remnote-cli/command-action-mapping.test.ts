@@ -1339,4 +1339,136 @@ describe('command bridge action mapping', () => {
       errorSpy.mockRestore();
     }
   });
+
+  it('maps create-mcq single mode with options, rationales, correct index/text, explanation, and timeout', async () => {
+    const spyIndex = await runCommand([
+      'create-mcq',
+      '--question',
+      'Which planet is closest?',
+      '--option',
+      'Venus',
+      '--option',
+      'Mercury',
+      '--rationale',
+      '0:Second planet',
+      '--rationale',
+      '1:Innermost planet',
+      '--correct-index',
+      '1',
+      '--parent-id',
+      'parent-mcq',
+      '--explanation',
+      'Mnemonic text',
+      '--timeout-ms',
+      '90000',
+    ]);
+    expect(spyIndex).toHaveBeenCalledWith('create_multiple_choice', {
+      question: 'Which planet is closest?',
+      options: [
+        { text: 'Venus', rationale: 'Second planet' },
+        { text: 'Mercury', rationale: 'Innermost planet' },
+      ],
+      correctOption: 1,
+      parentRemId: 'parent-mcq',
+      explanation: 'Mnemonic text',
+      timeoutMs: 90000,
+    });
+    spyIndex.mockRestore();
+
+    const spyText = await runCommand([
+      'create-mcq',
+      '--question',
+      'Capital?',
+      '--option',
+      'Berlin',
+      '--option',
+      'Paris',
+      '--correct-text',
+      'Paris',
+    ]);
+    expect(spyText).toHaveBeenCalledWith('create_multiple_choice', {
+      question: 'Capital?',
+      options: [{ text: 'Berlin' }, { text: 'Paris' }],
+      correctOption: 'Paris',
+    });
+    spyText.mockRestore();
+  });
+
+  it('runs create-mcq --file sequentially, continues past item failures, and reports created/failures', async () => {
+    const filePath = await createTempContentFile(
+      JSON.stringify([
+        {
+          question: 'Q1?',
+          options: [{ text: 'A' }, { text: 'B' }],
+          correctOption: 1,
+        },
+        {
+          question: 'Bad Q?',
+          options: [{ text: 'Only' }],
+          correctOption: 0,
+        },
+        {
+          question: 'Q3?',
+          options: [{ text: 'X' }, { text: 'Y' }],
+          correctOption: 'Y',
+          parentRemId: 'override-parent',
+        },
+      ])
+    );
+
+    const calls: Array<{ action: string; payload: Record<string, unknown> }> = [];
+    const executeSpy = vi
+      .spyOn(McpServerClient.prototype, 'execute')
+      .mockImplementation(async (action, payload) => {
+        calls.push({ action, payload });
+        if (payload.question === 'Bad Q?') {
+          throw new Error('options must contain at least 2 entries');
+        }
+        return {
+          questionRemId: `id-${String(payload.question)}`,
+          title: String(payload.question),
+          optionRemIds: ['o1', 'o2'],
+          correctOptionId: 'o1',
+          correctOptionText: 'ok',
+        };
+      });
+    const logs: string[] = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((msg) => {
+      logs.push(String(msg));
+    });
+    const previousExitCode = process.exitCode;
+    process.exitCode = undefined;
+
+    try {
+      const program = createProgram('0.1.0-test');
+      await program.parseAsync(
+        ['node', 'remnote-cli', 'create-mcq', '--file', filePath, '--parent-id', 'default-parent'],
+        { from: 'node' }
+      );
+
+      expect(calls).toHaveLength(3);
+      expect(calls[0].payload.parentRemId).toBe('default-parent');
+      expect(calls[2].payload.parentRemId).toBe('override-parent');
+
+      const parsed = JSON.parse(logs.join('\n')) as {
+        total: number;
+        succeeded: number;
+        failed: number;
+        created: Array<{ index: number; questionRemId: string }>;
+        failures: Array<{ index: number; question?: string; error: string }>;
+      };
+      expect(parsed.total).toBe(3);
+      expect(parsed.succeeded).toBe(2);
+      expect(parsed.failed).toBe(1);
+      expect(parsed.created.map((c) => c.index)).toEqual([0, 2]);
+      expect(parsed.failures).toEqual([
+        { index: 1, question: 'Bad Q?', error: 'options must contain at least 2 entries' },
+      ]);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = previousExitCode;
+      executeSpy.mockRestore();
+      logSpy.mockRestore();
+    }
+  });
 });

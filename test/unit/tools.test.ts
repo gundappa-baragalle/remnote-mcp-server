@@ -538,14 +538,14 @@ describe('Tool Registration', () => {
     expect(mockServer.hasHandler(ListToolsRequestSchema)).toBe(true);
   });
 
-  it('should return all 32 tools in list', async () => {
+  it('should return all 33 tools in list', async () => {
     registerAllTools(mockServer as never, mockWsServer as never, createMockLogger());
 
     const result = (await mockServer.callHandler(ListToolsRequestSchema, {})) as {
       tools: unknown[];
     };
 
-    expect(result.tools).toHaveLength(32);
+    expect(result.tools).toHaveLength(33);
   });
 
   it('should advertise timeoutMs on bridge-backed tool inputs only', () => {
@@ -1590,7 +1590,7 @@ describe('Tool Handlers - get_playbook', () => {
       params: { name: 'remnote_get_playbook', arguments: {} },
     })) as ToolSuccessResult;
 
-    expect(result.structuredContent?.playbookVersion).toBe('1.14.0');
+    expect(result.structuredContent?.playbookVersion).toBe('1.15.0');
     expect(Array.isArray(result.structuredContent?.decisionTree)).toBe(true);
     expect((result.structuredContent?.decisionTree as unknown[])?.length).toBeGreaterThan(0);
     expect(result.structuredContent?.decisionTree).toContain(
@@ -2268,5 +2268,86 @@ describe('Tool Handlers - plan journal', () => {
       else process.env.REMNOTE_PLANS_DIR = previous;
       await rm(plansDir, { recursive: true, force: true });
     }
+  });
+
+  it('validates and dispatches remnote_create_multiple_choice', async () => {
+    const mockServer = new MockMCPServer();
+    const expected = {
+      questionRemId: 'q1',
+      title: 'Which is prime?',
+      optionRemIds: ['o2', 'o1'],
+      correctOptionId: 'o2',
+      correctOptionText: '2',
+    };
+    const sendRequest = vi.fn().mockResolvedValue(expected);
+    const mockWsServer = {
+      sendRequest,
+      isConnected: vi.fn().mockReturnValue(true),
+      getServerVersion: vi.fn().mockReturnValue('0.23.0'),
+      getBridgeVersion: vi.fn().mockReturnValue('0.23.0'),
+    };
+    registerAllTools(mockServer as never, mockWsServer as never, createMockLogger() as never);
+
+    const ok = (await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_create_multiple_choice',
+        arguments: {
+          question: 'Which is prime?',
+          options: [{ text: '4' }, { text: '2', rationale: 'Smallest prime' }],
+          correctOption: 1,
+          parentRemId: 'p1',
+          explanation: 'Only even prime',
+          timeoutMs: 90000,
+        },
+      },
+    })) as ToolSuccessResult;
+
+    expect(ok.isError).toBeUndefined();
+    expect(ok.structuredContent).toEqual(expected);
+    expect(sendRequest).toHaveBeenCalledWith(
+      'create_multiple_choice',
+      {
+        question: 'Which is prime?',
+        options: [{ text: '4' }, { text: '2', rationale: 'Smallest prime' }],
+        correctOption: 1,
+        parentRemId: 'p1',
+        explanation: 'Only even prime',
+      },
+      90000
+    );
+
+    sendRequest.mockClear();
+
+    const invalidCases = [
+      {
+        question: 'One option?',
+        options: [{ text: 'Only' }],
+        correctOption: 0,
+      },
+      {
+        question: 'Dup options?',
+        options: [{ text: 'Same' }, { text: ' Same ' }],
+        correctOption: 0,
+      },
+      {
+        question: 'Bad correctOption?',
+        options: [{ text: 'A' }, { text: 'B' }],
+        correctOption: 'C',
+      },
+      {
+        question: 'Unsupported hint field?',
+        options: [{ text: 'A' }, { text: 'B' }],
+        correctOption: 0,
+        frontCardHint: 'nope',
+      },
+    ];
+
+    for (const args of invalidCases) {
+      const bad = (await mockServer.callHandler(CallToolRequestSchema, {
+        params: { name: 'remnote_create_multiple_choice', arguments: args },
+      })) as { isError?: boolean };
+      expect(bad.isError).toBe(true);
+    }
+    expect(sendRequest).not.toHaveBeenCalled();
   });
 });

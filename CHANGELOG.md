@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.0] - 2026-12-20
+
+### Added
+
+- Add `remnote_create_multiple_choice` MCP tool (bridge action `create_multiple_choice`, write timeout 60 s default /
+  180 s max) and bundled CLI command `remnote-cli create-mcq`:
+  - Creates a native RemNote multiple-choice card atomically in one call with the correct option placed first (SDK
+    0.0.46 has no correct-answer setter; RemNote treats index `0` as correct by default and shuffles options in
+    practice), `mc` powerup on the question, `isCardItem` on each option, optional Extra Card Detail rationales under
+    options, and an optional Extra Card Detail explanation under the question.
+  - Validates all inputs before creating any Rem (at least 2 options, unique trimmed texts, exactly one matching
+    `correctOption` by 0-based index or exact option text) and rolls back created Rems on failure.
+  - Card hints (`frontCardHint`/`backCardHint`) are intentionally scoped out because live MC cards are forward-only
+    with empty `backText` and `query_cards` does not expose hints.
+  - CLI `create-mcq` supports single mode (`--question`, repeatable `--option`, repeatable `--rationale <index:text>`,
+    `--correct-index`/`--correct-text`, `--parent-id`, `--explanation`, `--timeout-ms`) and sequential bulk `--file`
+    JSON array mode (reports created IDs and per-item failures without aborting the batch).
+- Bump `remnote_get_playbook` to `1.15.0` with MCQ-creator guidance, regenerate MCPB metadata, and update `AGENTS.md`,
+  `skills/remnote/SKILL.md`, `docs/guides/tools-reference.md`, and `docs/guides/remnote-cli-command-reference.md`.
+
 ## [0.22.2] - 2026-12-20
 
 ### Fixed

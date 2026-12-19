@@ -1003,6 +1003,69 @@ export const FALLBACK_TOOLS = [
     },
   },
   {
+    name: 'remnote_create_multiple_choice',
+    description:
+      'Create a native RemNote multiple-choice card atomically in one call: question Rem with Multiple Choice (mc) powerup, option children marked as card items with the correct option placed first (RemNote SDK 0.0.46 has no correct-answer setter; index 0 is correct by default and options shuffle in practice), optional per-option Extra Card Detail rationales, and an optional Extra Card Detail explanation under the question. Validates every input before creating any Rem and rolls back everything created so far if any step fails. Card hints are intentionally scoped out (MC cards are forward-only with empty backText and query_cards does not expose hints). Requires write operations.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question: {
+          type: 'string',
+          description: 'Question text (markdown supported, including [[id:<remId>]] references)',
+        },
+        options: {
+          type: 'array',
+          description:
+            'Ordered list of at least 2 options with unique trimmed text: { text, rationale? }',
+          items: {
+            type: 'object',
+            properties: {
+              text: {
+                type: 'string',
+                description:
+                  'Option label (markdown supported, including [[id:<remId>]] references)',
+              },
+              rationale: {
+                type: 'string',
+                description: 'Optional Extra Card Detail child attached under this option',
+              },
+            },
+            required: ['text'],
+            additionalProperties: false,
+          },
+          minItems: 2,
+        },
+        correctOption: {
+          oneOf: [
+            {
+              type: 'integer',
+              minimum: 0,
+            },
+            {
+              type: 'string',
+            },
+          ],
+          description:
+            '0-based index into options OR exact option text; placed first in RemNote (default correct answer)',
+        },
+        parentRemId: {
+          type: 'string',
+          description: 'Optional parent Rem ID for the question',
+        },
+        explanation: {
+          type: 'string',
+          description: 'Optional Extra Card Detail explanation child under the question',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
+        },
+      },
+      required: ['question', 'options', 'correctOption'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'remnote_manage_portal',
     description:
       "Create a portal, add or remove a Rem from a portal, or read a portal's directly included Rems without changing their hierarchy. read works without write operations; other operations require writes.",

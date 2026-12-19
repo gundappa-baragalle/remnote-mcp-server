@@ -15,7 +15,7 @@ remnote-mcp-server
 ```
 
 Bridge actions (`create`, `search`, `search-by-tag`, `read`, `get-media`, `list-children`, `move-note`, `delete-note`,
-`set-rem-features`, `create-table`, `create-table-row`, `manage-portal`, `create-link-rem`, `query-cards`,
+`set-rem-features`, `create-table`, `create-table-row`, `create-mcq`, `manage-portal`, `create-link-rem`, `query-cards`,
 `set-rich-text`, `set-image-size`, `set-font-size`, `add-source`, `plan-preview`, `plan-reorder`, `plan-apply`,
 `plan-verify`, `plan-undo`, `update`, `set-document-status`, `insert-children`,
 `replace-children`, `update-tags`, `set-property`, `journal`, `read-table`, `status`) also require RemNote with the
@@ -438,6 +438,37 @@ remnote-cli set-rem-features <rem-id> --no-extra-card-detail --clear-code --clea
 | `--card-item` / `--no-card-item` | unset | Mark/unmark a card item (MCQ option) |
 | `--multiple-choice-correct` / `--no-multiple-choice-correct` | unset | Mark/unmark correct MCQ answer (SDK may report `multipleChoiceCorrectNote`; first option is correct by default) |
 
+## create-mcq
+
+Create a native RemNote multiple-choice card atomically via `remnote_create_multiple_choice` (or bulk-create
+sequentially from a JSON array via `--file`). Card hints are scoped out (MC Rems are forward-only with empty
+`backText`).
+
+```bash
+remnote-cli create-mcq \
+  --question "Which planet is closest to the Sun?" \
+  --option "Venus" --option "Mercury" --option "Mars" \
+  --rationale "0:Second planet" --rationale "1:Innermost planet" \
+  --correct-index 1 \
+  --explanation "Order: Mercury, Venus, Earth, Mars." \
+  --parent-id <parent-rem-id>
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--question <text>` | none | Question text (supports markdown and `[[id:<remId>]]`) |
+| `--option <text>` | none | Option label (repeatable; at least 2 in single mode) |
+| `--rationale <index:text>` | none | Extra Card Detail child under option `<index>` (0-based into `--option` order; repeatable) |
+| `--correct-index <n>` | none | 0-based index of the correct `--option` (mutually exclusive with `--correct-text`) |
+| `--correct-text <text>` | none | Exact text of the correct `--option` |
+| `--parent-id <id>` | none | Parent Rem ID (default parent in `--file` mode when item omits `parentRemId`) |
+| `--explanation <text>` | none | Extra Card Detail child under the question |
+| `--file <path>` | none | Bulk JSON array file (`-` for stdin) of `{ question, options, correctOption, parentRemId?, explanation?, timeoutMs? }`; sequential, reports `created` and `failures` without aborting |
+| `--timeout-ms <ms>` | server default | Per-call bridge wait timeout in ms |
+
+In `--file` mode the exit code is `0` when all items succeed and `1` when any item fails (after printing the full JSON
+or `--text` summary).
+
 ## create-table
 
 Create an Advanced Table: a tag Rem, the table Rem, and property columns. Requested column types are validated and
@@ -452,6 +483,37 @@ remnote-cli create-table "Projects" --column Status:text --column Score:number -
 | ------------------- | ------- | ------------------------------------------------------ |
 | `--parent-id <id>`  | none    | Optional parent Rem ID                                 |
 | `--column <spec>`   | none    | `name` or `name:type`; repeat the option per column    |
+
+## create-mcq
+
+Create a native RemNote multiple-choice card atomically via `remnote_create_multiple_choice` (or bulk-create
+sequentially from a JSON array via `--file`). Card hints are scoped out (MC Rems are forward-only with empty
+`backText`).
+
+```bash
+remnote-cli create-mcq \
+  --question "Which planet is closest to the Sun?" \
+  --option "Venus" --option "Mercury" --option "Mars" \
+  --rationale "0:Second planet" --rationale "1:Innermost planet" \
+  --correct-index 1 \
+  --explanation "Order: Mercury, Venus, Earth, Mars." \
+  --parent-id <parent-rem-id>
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--question <text>` | none | Question text (supports markdown and `[[id:<remId>]]`) |
+| `--option <text>` | none | Option label (repeatable; at least 2 in single mode) |
+| `--rationale <index:text>` | none | Extra Card Detail child under option `<index>` (0-based into `--option` order; repeatable) |
+| `--correct-index <n>` | none | 0-based index of the correct `--option` (mutually exclusive with `--correct-text`) |
+| `--correct-text <text>` | none | Exact text of the correct `--option` |
+| `--parent-id <id>` | none | Parent Rem ID (default parent in `--file` mode when item omits `parentRemId`) |
+| `--explanation <text>` | none | Extra Card Detail child under the question |
+| `--file <path>` | none | Bulk JSON array file (`-` for stdin) of `{ question, options, correctOption, parentRemId?, explanation?, timeoutMs? }`; sequential, reports `created` and `failures` without aborting |
+| `--timeout-ms <ms>` | server default | Per-call bridge wait timeout in ms |
+
+In `--file` mode the exit code is `0` when all items succeed and `1` when any item fails (after printing the full JSON
+or `--text` summary).
 
 ## create-table-row
 

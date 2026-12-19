@@ -213,9 +213,12 @@ child lines under a card become card hints; paste mode does not interpret those 
   - `remnote-cli set-rem-features <rem-id> --extra-card-detail --todo-status finished --text`
   - `remnote-cli set-rem-features <rem-id> --quote --code-language typescript --text`
   - Clear with `--no-extra-card-detail`, `--todo-status clear`, `--clear-code`, `--clear-template`.
-  - Native MCQ: question Rem gets `--multiple-choice`, each option child gets `--card-item`, per-option reasons are
-    `/extra` lines under each option. Correct-answer flag has no SDK setter (result note explains) — place the correct
-    option first (RemNote default-correct; options shuffle in practice) or mark it in the RemNote UI.
+  - Native MCQ (one call, preferred): `remnote-cli create-mcq --question "Q?" --option "A" --option "B" --rationale "1:Why B" --correct-index 1 --explanation "Mnemonic" --parent-id <id>`
+    (places the correct option first because SDK 0.0.46 has no correct-answer setter; options shuffle in practice;
+    card hints are scoped out). Bulk mode: `remnote-cli create-mcq --file questions.json --parent-id <id>` runs
+    sequentially and reports created IDs plus per-item failures without aborting the batch.
+  - Editing existing MC Rems: `set-rem-features` supports `--multiple-choice`, `--card-item`, and
+    `--multiple-choice-correct` (honest `multipleChoiceCorrectNote` when no SDK setter is exposed).
   - In markdown content for `create`/`insert-children`/`replace-children`, lines starting with `/extra` become Extra
     Card Detail powerups and `/hint` lines under a card become card hints.
 - Delete a Rem and its descendants (permanent, dry-run first; requires bridge delete setting):

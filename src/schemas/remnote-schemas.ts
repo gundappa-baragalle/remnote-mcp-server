@@ -662,6 +662,82 @@ export const CreateTableRowSchema = z
   })
   .strict();
 
+const MultipleChoiceOptionSchema = z
+  .object({
+    text: z
+      .string()
+      .refine((v) => v.trim().length > 0, 'option text must not be empty')
+      .describe('Option label (markdown supported, including [[id:<remId>]] references)'),
+    rationale: z
+      .string()
+      .refine((v) => v.trim().length > 0, 'option rationale must not be empty')
+      .optional()
+      .describe('Optional Extra Card Detail child attached under this option'),
+  })
+  .strict();
+
+export const CreateMultipleChoiceSchema = z
+  .object({
+    question: z
+      .string()
+      .refine((v) => v.trim().length > 0, 'question must not be empty')
+      .describe('Question text (markdown supported, including [[id:<remId>]] references)'),
+    options: z
+      .array(MultipleChoiceOptionSchema)
+      .min(2, 'options must contain at least 2 entries')
+      .describe('Ordered list of answer options (at least 2, unique trimmed text)'),
+    correctOption: z
+      .union([z.number().int().min(0), z.string().min(1)])
+      .describe(
+        '0-based index into options OR exact option text; placed first in RemNote (default correct answer)'
+      ),
+    parentRemId: z.string().min(1).optional().describe('Optional parent Rem ID for the question'),
+    explanation: z
+      .string()
+      .refine((v) => v.trim().length > 0, 'explanation must not be empty')
+      .optional()
+      .describe('Optional Extra Card Detail explanation child under the question'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const trimmedTexts = value.options.map((option) => option.text.trim());
+    const seen = new Map<string, number>();
+    for (let i = 0; i < trimmedTexts.length; i += 1) {
+      const text = trimmedTexts[i];
+      const existing = seen.get(text);
+      if (existing !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Duplicate option text "${text}" at options[${existing}] and options[${i}]`,
+          path: ['options', i, 'text'],
+        });
+      } else {
+        seen.set(text, i);
+      }
+    }
+
+    if (typeof value.correctOption === 'number') {
+      if (value.correctOption >= value.options.length) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `correctOption index ${value.correctOption} is out of range (expected 0..${value.options.length - 1})`,
+          path: ['correctOption'],
+        });
+      }
+    } else {
+      const target = value.correctOption.trim();
+      const matches = trimmedTexts.filter((text) => text === target).length;
+      if (matches !== 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `correctOption "${target}" must match exactly one option text (found ${matches})`,
+          path: ['correctOption'],
+        });
+      }
+    }
+  });
+
 export const ManagePortalSchema = z
   .object({
     operation: z

@@ -18,6 +18,7 @@ export const BRIDGE_ACTION_TO_TOOL: Readonly<Record<string, string>> = {
   set_rem_features: 'remnote_set_rem_features',
   create_table: 'remnote_create_table',
   create_table_row: 'remnote_create_table_row',
+  create_multiple_choice: 'remnote_create_multiple_choice',
   manage_portal: 'remnote_manage_portal',
   create_link_rem: 'remnote_create_link_rem',
   query_cards: 'remnote_query_cards',
