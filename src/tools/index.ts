@@ -69,7 +69,7 @@ const BACK_CARD_HINT_SCHEMA = {
 const CONTROLLED_FEATURES_SCHEMA = {
   type: 'object' as const,
   description:
-    'Controlled powerup/quote/list features (full view only): Extra Card Detail, Todo status, Code language, quote/list-item flags, applied template',
+    'Controlled powerup/quote/list features (full view only): Extra Card Detail, Todo status, Code language, quote/list-item flags, applied template, Multiple Choice question flag, card-item flag',
   properties: {
     isExtraCardDetail: { type: 'boolean' as const },
     todoStatus: { type: 'string' as const },
@@ -77,6 +77,8 @@ const CONTROLLED_FEATURES_SCHEMA = {
     isQuote: { type: 'boolean' as const },
     isListItem: { type: 'boolean' as const },
     templateRemId: { type: 'string' as const },
+    multipleChoice: { type: 'boolean' as const },
+    isCardItem: { type: 'boolean' as const },
   },
   required: ['isExtraCardDetail', 'isQuote', 'isListItem'],
   additionalProperties: false,
