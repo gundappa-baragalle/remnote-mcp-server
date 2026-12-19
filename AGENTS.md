@@ -80,6 +80,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote-cli set-font-size`
 - `remnote-cli add-source`
 - `remnote-cli plan-preview`
+- `remnote-cli plan-reorder`
 - `remnote-cli plan-apply`
 - `remnote-cli plan-verify`
 - `remnote-cli plan-undo`
@@ -96,9 +97,9 @@ When changing action names, payloads, or response semantics, validate this repo 
 
 - Most tools map to same conceptual bridge actions (`create_note`, `search`, `search_by_tag`, `read_note`, `get_media_locator`,
   `list_children`, `move_note`, `delete_note`, `update_note`, `set_document_status`, `set_rem_features`,
-  `create_table`, `create_table_row`, `manage_portal`, `create_link_rem`, `query_cards`, `set_rich_text`,
-  `set_image_size`, `set_font_size`, `add_source`, `insert_children`, `replace_children`, `update_tags`, `set_property`,
-  `append_journal`, `read_table`, `get_status`).
+  `create_table`, `create_table_row`, `manage_portal`, `create_link_rem`, `query_cards`, `get_property_values`,
+  `set_rich_text`, `set_image_size`, `set_font_size`, `add_source`, `insert_children`, `replace_children`,
+  `update_tags`, `set_property`, `append_journal`, `read_table`, `get_status`).
 - Bridge actions are serialized FIFO by the plugin (`get_status` exempt). Every bridge-backed tool accepts `timeoutMs`
   (writes default 60000 ms, reads 30000 ms, max 180000 ms); a timed-out write may still complete plugin-side, so timeout
   errors carry unknown-outcome guidance. `delete_note` additionally requires the bridge `acceptDeleteOperation` setting
@@ -108,8 +109,15 @@ When changing action names, payloads, or response semantics, validate this repo 
   accepted. After hello, the server heartbeat closes connections that stop answering pongs (defaults 30 s interval /
   60 s timeout).
 - Plan journal tools (`remnote_plan_*`) are server-side receipts persisted under `~/.remnote-mcp-server/plans`
-  (`REMNOTE_PLANS_DIR` override) that call bridge `list_children`/`query_cards`/`move_note`. Preview/verify never write
-  to RemNote; apply/undo require write operations at the bridge and verify before/after.
+  (`REMNOTE_PLANS_DIR` override) that call bridge `list_children`/`query_cards`/`move_note` (and `get_property_values`
+  when sorting by property). Move plans handle a single move; reorder plans (`action: "reorder"`) handle explicit
+  `order`, `title`/`extraCardDetail`/`property` sorts, and optional `subsetRemIds`, executing computed same-parent move
+  sequences with completed/total step progress. Preview/verify never write to RemNote; apply/undo require write
+  operations at the bridge and verify before/after.
+- `update_note` also edits card hints directly (`frontCardHint`/`backCardHint` set or `null`/empty clear) and echoes
+  current hint state when hint fields are supplied. `create_table` validates/normalizes column types and applies them
+  when the SDK exposes a property-type setter; SDK 0.0.46 exposes only `getPropertyType()`, so non-text columns report
+  `typeApplied: false` with `typeNote`.
 - Bridge plugin sends WebSocket `hello` with plugin version.
 - `remnote_status` enriches output with server version + optional `version_warning` for compatibility drift.
 
@@ -130,7 +138,7 @@ Projects are still `0.x`; prefer the same minor line across bridge and server pa
   local HTTP server is unavailable
 - `scripts/generate-mcpb-tools.mjs` - generates MCPB manifest tools and fallback metadata from canonical server tool
   definitions
-- `src/plans.ts` - reversible move-plan journal (preview/apply/verify/undo receipts)
+- `src/plans.ts` - reversible move/reorder plan journal (preview/apply/verify/undo receipts)
 - `scripts/live-ws-smoke.cjs` - companion-impersonating live WebSocket smoke test (`npm run smoke:live:ws`)
 - `src/version-compat.ts` - 0.x compatibility checks
 

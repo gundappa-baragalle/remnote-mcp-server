@@ -391,6 +391,36 @@ describe('command bridge action mapping', () => {
     clearSpy.mockRestore();
   });
 
+  it('maps update card hint options to update_note payload', async () => {
+    const setSpy = await runCommand([
+      'update',
+      'abc123',
+      '--front-card-hint',
+      'Front clue',
+      '--back-card-hint',
+      'Back clue',
+    ]);
+    expect(setSpy).toHaveBeenCalledWith('update_note', {
+      remId: 'abc123',
+      frontCardHint: 'Front clue',
+      backCardHint: 'Back clue',
+    });
+    setSpy.mockRestore();
+
+    const clearSpy = await runCommand([
+      'update',
+      'abc123',
+      '--clear-front-card-hint',
+      '--clear-back-card-hint',
+    ]);
+    expect(clearSpy).toHaveBeenCalledWith('update_note', {
+      remId: 'abc123',
+      frontCardHint: null,
+      backCardHint: null,
+    });
+    clearSpy.mockRestore();
+  });
+
   it('maps update merge and rich text token options to update_note payload', async () => {
     const mergeSpy = await runCommand(['update', 'abc123', '--merge-from-rem-id', 'source456']);
     expect(mergeSpy).toHaveBeenCalledWith('update_note', {
@@ -967,6 +997,52 @@ describe('command bridge action mapping', () => {
       siblingRemId: 'sib789',
     });
     previewSpy.mockRestore();
+
+    const reorderOrderSpy = await runCommand([
+      'plan-reorder',
+      'parent123',
+      '--order',
+      'r3,r1,r2',
+      '--subset-ids',
+      'r1,r2,r3',
+    ]);
+    expect(reorderOrderSpy).toHaveBeenCalledWith('plan_preview', {
+      action: 'reorder',
+      parentRemId: 'parent123',
+      order: ['r3', 'r1', 'r2'],
+      subsetRemIds: ['r1', 'r2', 'r3'],
+    });
+    reorderOrderSpy.mockRestore();
+
+    const reorderSortSpy = await runCommand([
+      'plan-reorder',
+      'parent123',
+      '--sort-by',
+      'property',
+      '--direction',
+      'desc',
+      '--property-rem-id',
+      'prop123',
+    ]);
+    expect(reorderSortSpy).toHaveBeenCalledWith('plan_preview', {
+      action: 'reorder',
+      parentRemId: 'parent123',
+      sort: { by: 'property', direction: 'desc', propertyRemId: 'prop123' },
+    });
+    reorderSortSpy.mockRestore();
+
+    const reorderExtraSortSpy = await runCommand([
+      'plan-reorder',
+      'parent123',
+      '--sort-by',
+      'extraCardDetail',
+    ]);
+    expect(reorderExtraSortSpy).toHaveBeenCalledWith('plan_preview', {
+      action: 'reorder',
+      parentRemId: 'parent123',
+      sort: { by: 'extraCardDetail' },
+    });
+    reorderExtraSortSpy.mockRestore();
 
     const planId = '11111111-2222-4333-8444-555555555555';
     for (const [command, action] of [

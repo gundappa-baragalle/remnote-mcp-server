@@ -29,6 +29,9 @@ import {
   SetFontSizeSchema,
   AddSourceSchema,
   PlanMovePreviewSchema,
+  PlanPreviewSchema,
+  PlanReorderPreviewSchema,
+  PlanSortSpecSchema,
   PlanIdSchema,
 } from '../../src/schemas/remnote-schemas.js';
 
@@ -332,6 +335,20 @@ describe('UpdateNoteSchema', () => {
   it('should accept highlight-only updates', () => {
     expect(UpdateNoteSchema.parse({ remId: 'rem-456', highlight: 3 }).highlight).toBe(3);
     expect(UpdateNoteSchema.parse({ remId: 'rem-456', highlight: null }).highlight).toBeNull();
+  });
+
+  it('should accept direct card hint updates and clears', () => {
+    expect(
+      UpdateNoteSchema.parse({
+        remId: 'rem-456',
+        frontCardHint: 'Front clue',
+        backCardHint: 'Back clue',
+      })
+    ).toMatchObject({ frontCardHint: 'Front clue', backCardHint: 'Back clue' });
+    expect(
+      UpdateNoteSchema.parse({ remId: 'rem-456', frontCardHint: null, backCardHint: null })
+    ).toMatchObject({ frontCardHint: null, backCardHint: null });
+    expect(() => UpdateNoteSchema.parse({ remId: 'rem-456', frontCardHint: 3 })).toThrow();
   });
 
   it('should reject overlapping normalized alias operations', () => {
@@ -948,6 +965,66 @@ describe('Plan schemas', () => {
         siblingRemId: 'sib-1',
       })
     ).toThrow('siblingRemId must not be provided');
+  });
+
+  it('should validate reorder plan preview inputs and sort rules', () => {
+    expect(
+      PlanReorderPreviewSchema.parse({
+        action: 'reorder',
+        parentRemId: 'parent-1',
+        order: ['r2', 'r1'],
+      }).order
+    ).toEqual(['r2', 'r1']);
+    expect(
+      PlanReorderPreviewSchema.parse({
+        action: 'reorder',
+        parentRemId: 'parent-1',
+        sort: { by: 'extraCardDetail', direction: 'desc' },
+      }).sort
+    ).toEqual({ by: 'extraCardDetail', direction: 'desc' });
+    expect(() =>
+      PlanReorderPreviewSchema.parse({ action: 'reorder', parentRemId: 'parent-1' })
+    ).toThrow('exactly one of order or sort');
+    expect(() =>
+      PlanReorderPreviewSchema.parse({
+        action: 'reorder',
+        parentRemId: 'parent-1',
+        order: ['r1', 'r2'],
+        sort: { by: 'title' },
+      })
+    ).toThrow('exactly one of order or sort');
+    expect(() =>
+      PlanReorderPreviewSchema.parse({
+        action: 'reorder',
+        parentRemId: 'parent-1',
+        order: ['r1', 'r1'],
+      })
+    ).toThrow('order must not contain duplicates');
+    expect(() =>
+      PlanReorderPreviewSchema.parse({
+        action: 'reorder',
+        parentRemId: 'parent-1',
+        sort: { by: 'property' },
+      })
+    ).toThrow('propertyRemId is required');
+    expect(() =>
+      PlanReorderPreviewSchema.parse({
+        action: 'reorder',
+        parentRemId: 'parent-1',
+        sort: { by: 'title', propertyRemId: 'prop-1' },
+      })
+    ).toThrow('only valid when sort.by is property');
+    expect(() => PlanSortSpecSchema.parse({ by: 'bogus' as never })).toThrow();
+    expect(() =>
+      PlanPreviewSchema.parse({
+        action: 'reorder',
+        parentRemId: 'parent-1',
+        order: ['r1', 'r2'],
+      })
+    ).not.toThrow();
+    expect(PlanPreviewSchema.parse({ remId: 'rem-1', newParentRemId: 'parent-1' })).toMatchObject({
+      position: 'last',
+    });
   });
 
   it('should validate plan IDs', () => {

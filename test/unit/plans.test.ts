@@ -10,6 +10,9 @@ interface FakeBridge {
   titles: Map<string, string>;
   content: Map<string, string>;
   moveCalls: Array<Record<string, unknown>>;
+  extraCardDetail: Set<string>;
+  propertyValues: Map<string, string>;
+  propertyType: string;
 }
 
 function createFakeBridge(): FakeBridge {
@@ -27,6 +30,9 @@ function createFakeBridge(): FakeBridge {
   ]);
   const content = new Map<string, string>();
   const moveCalls: Array<Record<string, unknown>> = [];
+  const extraCardDetail = new Set<string>();
+  const propertyValues = new Map<string, string>();
+  let propertyType = 'text';
 
   const call: PlanBridgeCall = async (action, payload) => {
     if (action === 'list_children') {
@@ -57,10 +63,27 @@ function createFakeBridge(): FakeBridge {
         remId: id,
         cards: [{ cardId: `card_${id}`, type: 'forward' }],
         history: [{ cardId: `card_${id}`, repetitionHistory: [] }],
-        marks: { extraCardDetail: false, isCardItem: false },
+        marks: {
+          extraCardDetail: extraCardDetail.has(id),
+          legacyExtraCardDetail: false,
+          isCardItem: false,
+        },
         tags: [],
       }));
       return { results, hasMore: false, scanned: results.length, totalResults: results.length };
+    }
+    if (action === 'get_property_values') {
+      const remIds = payload.remIds as string[];
+      const propertyRemId = payload.propertyRemId as string;
+      return {
+        propertyRemId,
+        propertyTitle: 'Property',
+        propertyType,
+        values: remIds.map((remId) => ({
+          remId,
+          value: propertyValues.get(remId) ?? '',
+        })),
+      };
     }
     if (action === 'move_note') {
       moveCalls.push(payload);
@@ -117,7 +140,21 @@ function createFakeBridge(): FakeBridge {
     throw new Error(`Unexpected bridge action: ${action}`);
   };
 
-  return { call, parents, titles, content, moveCalls };
+  return {
+    call,
+    parents,
+    titles,
+    content,
+    moveCalls,
+    extraCardDetail,
+    propertyValues,
+    get propertyType() {
+      return propertyType;
+    },
+    set propertyType(value: string) {
+      propertyType = value;
+    },
+  };
 }
 
 describe('Plan service', () => {
@@ -290,5 +327,357 @@ describe('Plan service', () => {
         siblingRemId: 'missing_sibling',
       })
     ).rejects.toThrow('Sibling note not found under parent parentB: missing_sibling');
+  });
+
+  describe('Reorder plans', () => {
+    function configureFourChildren(): void {
+      bridge.parents.set('parentA', ['r1', 'r2', 'r3', 'r4']);
+      bridge.titles.set('r4', 'R4');
+    }
+
+    it('previews, applies, verifies, and undoes an explicit sibling reorder', async () => {
+      configureFourChildren();
+      const service = createPlanService(bridge.call, { plansDir });
+      const preview = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        order: ['r4', 'r2', 'r1', 'r3'],
+      });
+
+      expect(preview).toMatchObject({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        beforeOrders: [{ parentRemId: 'parentA', order: ['r1', 'r2', 'r3', 'r4'] }],
+        afterOrders: [{ parentRemId: 'parentA', order: ['r4', 'r2', 'r1', 'r3'] }],
+      });
+      expect(preview.moves.length).toBeGreaterThan(0);
+      expect(preview.moves.every((step) => step.newParentRemId === 'parentA')).toBe(true);
+      expect(bridge.moveCalls).toHaveLength(0);
+      expect(bridge.parents.get('parentA')).toEqual(['r1', 'r2', 'r3', 'r4']);
+
+      const receiptPath = join(plansDir, `${preview.planId}.json`);
+      const receipt = JSON.parse(await readFile(receiptPath, 'utf8'));
+      expect(receipt.action).toBe('reorder');
+      expect(receipt.phase).toBe('preview');
+      expect((await stat(receiptPath)).mode & 0o777).toBe(0o600);
+
+      const total = preview.moves.length;
+      expect(await service.verify(preview.planId)).toMatchObject({
+        phase: 'preview',
+        state: 'original',
+        intact: true,
+        completed: 0,
+        total,
+        tracked: 4,
+      });
+
+      const applied = await service.apply(preview.planId);
+      expect(applied).toMatchObject({
+        phase: 'applied',
+        state: 'applied',
+        intact: true,
+        completed: total,
+        total,
+      });
+      expect(bridge.parents.get('parentA')).toEqual(['r4', 'r2', 'r1', 'r3']);
+      expect(bridge.moveCalls.length).toBe(total);
+      expect(
+        bridge.moveCalls.every(
+          (call) =>
+            call.dryRun === false &&
+            call.newParentRemId === 'parentA' &&
+            call.expectedOldParentRemId === 'parentA'
+        )
+      ).toBe(true);
+
+      const reapply = await service.apply(preview.planId);
+      expect(reapply).toMatchObject({ alreadyApplied: true, state: 'applied' });
+      expect(bridge.moveCalls.length).toBe(total);
+
+      const undone = await service.undo(preview.planId);
+      expect(undone).toMatchObject({
+        phase: 'restored',
+        state: 'original',
+        intact: true,
+        completed: 0,
+        total,
+        alreadyRestored: false,
+      });
+      expect(bridge.parents.get('parentA')).toEqual(['r1', 'r2', 'r3', 'r4']);
+      expect((await service.undo(preview.planId)).alreadyRestored).toBe(true);
+    });
+
+    it('reorders or sorts a subset in its existing sibling slots', async () => {
+      configureFourChildren();
+      const service = createPlanService(bridge.call, { plansDir });
+      const preview = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        subsetRemIds: ['r1', 'r3'],
+        order: ['r3', 'r1'],
+      });
+      expect(preview.subsetRemIds).toEqual(['r1', 'r3']);
+      expect(preview.afterOrders).toEqual([
+        { parentRemId: 'parentA', order: ['r3', 'r2', 'r1', 'r4'] },
+      ]);
+
+      await service.apply(preview.planId);
+      expect(bridge.parents.get('parentA')).toEqual(['r3', 'r2', 'r1', 'r4']);
+      await service.undo(preview.planId);
+      expect(bridge.parents.get('parentA')).toEqual(['r1', 'r2', 'r3', 'r4']);
+    });
+
+    it('sorts siblings by title stably and case-insensitively with asc/desc direction', async () => {
+      configureFourChildren();
+      bridge.titles.set('r1', 'beta');
+      bridge.titles.set('r2', 'Alpha');
+      bridge.titles.set('r3', 'alpha');
+      bridge.titles.set('r4', 'Gamma');
+      const service = createPlanService(bridge.call, { plansDir });
+
+      const ascending = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        sort: { by: 'title' },
+      });
+      expect(ascending.sort).toEqual({ by: 'title', direction: 'asc' });
+      expect(ascending.afterOrders).toEqual([
+        { parentRemId: 'parentA', order: ['r2', 'r3', 'r1', 'r4'] },
+      ]);
+
+      const descending = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        sort: { by: 'title', direction: 'desc' },
+      });
+      expect(descending.afterOrders).toEqual([
+        { parentRemId: 'parentA', order: ['r4', 'r1', 'r2', 'r3'] },
+      ]);
+      expect(bridge.moveCalls).toHaveLength(0);
+    });
+
+    it('sorts Extra Card Detail Rems last (asc) or first (desc)', async () => {
+      configureFourChildren();
+      bridge.extraCardDetail.add('r2');
+      bridge.extraCardDetail.add('r4');
+      const service = createPlanService(bridge.call, { plansDir });
+
+      const last = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        sort: { by: 'extraCardDetail', direction: 'asc' },
+      });
+      expect(last.afterOrders).toEqual([
+        { parentRemId: 'parentA', order: ['r1', 'r3', 'r2', 'r4'] },
+      ]);
+
+      const first = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        sort: { by: 'extraCardDetail', direction: 'desc' },
+      });
+      expect(first.afterOrders).toEqual([
+        { parentRemId: 'parentA', order: ['r2', 'r4', 'r1', 'r3'] },
+      ]);
+
+      await service.apply(last.planId);
+      expect(bridge.parents.get('parentA')).toEqual(['r1', 'r3', 'r2', 'r4']);
+      await service.undo(last.planId);
+      expect(bridge.parents.get('parentA')).toEqual(['r1', 'r2', 'r3', 'r4']);
+    });
+
+    it('sorts siblings by a numeric or text property with missing values last and stable ties', async () => {
+      configureFourChildren();
+      bridge.propertyType = 'number';
+      bridge.propertyValues.set('r1', '10');
+      bridge.propertyValues.set('r2', '2');
+      bridge.propertyValues.set('r3', '30');
+      const service = createPlanService(bridge.call, { plansDir });
+
+      const numericAsc = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        sort: { by: 'property', propertyRemId: 'property_rem_id' },
+      });
+      expect(numericAsc.afterOrders).toEqual([
+        { parentRemId: 'parentA', order: ['r2', 'r1', 'r3', 'r4'] },
+      ]);
+
+      const numericDesc = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        sort: { by: 'property', propertyRemId: 'property_rem_id', direction: 'desc' },
+      });
+      expect(numericDesc.afterOrders).toEqual([
+        { parentRemId: 'parentA', order: ['r3', 'r1', 'r2', 'r4'] },
+      ]);
+
+      bridge.propertyType = 'text';
+      bridge.propertyValues.set('r1', 'beta');
+      bridge.propertyValues.set('r2', 'Alpha');
+      bridge.propertyValues.set('r3', 'alpha');
+      const textAsc = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        sort: { by: 'property', propertyRemId: 'property_rem_id' },
+      });
+      expect(textAsc.afterOrders).toEqual([
+        { parentRemId: 'parentA', order: ['r2', 'r3', 'r1', 'r4'] },
+      ]);
+    });
+
+    it('reports partial move progress and refuses stale, diverged, or content-changed actions', async () => {
+      configureFourChildren();
+      const service = createPlanService(bridge.call, { plansDir });
+
+      const stalePreview = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        order: ['r3', 'r2', 'r1', 'r4'],
+      });
+      bridge.parents.set('parentA', ['r1', 'r3', 'r2', 'r4']);
+      const callsBeforeStale = bridge.moveCalls.length;
+      await expect(service.apply(stalePreview.planId)).rejects.toThrow(
+        'Stale preview: RemNote state changed since preview. Preview again.'
+      );
+      expect(bridge.moveCalls).toHaveLength(callsBeforeStale);
+      bridge.parents.set('parentA', ['r1', 'r2', 'r3', 'r4']);
+
+      const progressPreview = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        order: ['r4', 'r2', 'r1', 'r3'],
+      });
+      expect(progressPreview.moves.length).toBeGreaterThan(1);
+      const firstStep = progressPreview.moves[0];
+      await bridge.call('move_note', {
+        ...firstStep,
+        dryRun: false,
+        expectedOldParentRemId: 'parentA',
+      });
+      const progress = await service.verify(progressPreview.planId);
+      expect(progress).toMatchObject({
+        state: 'partial',
+        intact: true,
+        completed: 1,
+        total: progressPreview.moves.length,
+      });
+      await expect(service.apply(progressPreview.planId)).rejects.toThrow(
+        'Stale preview: RemNote state changed since preview. Preview again.'
+      );
+      await expect(service.undo(progressPreview.planId)).rejects.toThrow(
+        'Nothing has been applied.'
+      );
+
+      bridge.parents.set('parentA', ['r1', 'r2', 'r3', 'r4']);
+      const contentPreview = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        order: ['r2', 'r1', 'r3', 'r4'],
+      });
+      await service.apply(contentPreview.planId);
+      bridge.content.set('r1', 'v2');
+      expect(await service.verify(contentPreview.planId)).toMatchObject({
+        state: 'applied',
+        intact: false,
+        problems: [{ id: 'r1', issue: 'content/marks/learning changed' }],
+      });
+      await expect(service.undo(contentPreview.planId)).rejects.toThrow(
+        'Unexpected changes. No automatic restore. Inspect with remnote_plan_verify.'
+      );
+    });
+
+    it('rejects invalid reorder options and no-op operations without writing', async () => {
+      configureFourChildren();
+      const service = createPlanService(bridge.call, { plansDir });
+
+      await expect(service.preview({ action: 'reorder', parentRemId: 'parentA' })).rejects.toThrow(
+        'Reorder preview requires exactly one of order or sort.'
+      );
+      await expect(
+        service.preview({
+          action: 'reorder',
+          parentRemId: 'parentA',
+          order: ['r2', 'r1', 'r3', 'r4'],
+          sort: { by: 'title' },
+        })
+      ).rejects.toThrow('Reorder preview requires exactly one of order or sort.');
+      await expect(
+        service.preview({ action: 'reorder', parentRemId: 'parentA', order: ['r1'] })
+      ).rejects.toThrow('order must list at least 2 child Rem IDs.');
+      await expect(
+        service.preview({
+          action: 'reorder',
+          parentRemId: 'parentA',
+          order: ['r1', 'r1', 'r2'],
+        })
+      ).rejects.toThrow('order must not contain duplicates.');
+      await expect(
+        service.preview({
+          action: 'reorder',
+          parentRemId: 'parentA',
+          order: ['r1', 'r2'],
+        })
+      ).rejects.toThrow('order must list every selected child exactly once: expected 4, got 2.');
+      await expect(
+        service.preview({
+          action: 'reorder',
+          parentRemId: 'parentA',
+          order: ['r1', 'r2', 'r3', 'x1'],
+        })
+      ).rejects.toThrow('order contains a Rem that is not in the selected set: x1.');
+      await expect(
+        service.preview({
+          action: 'reorder',
+          parentRemId: 'parentA',
+          subsetRemIds: ['r1', 'x1'],
+          order: ['x1', 'r1'],
+        })
+      ).rejects.toThrow('Cannot reorder: x1 is not a child of parentA.');
+      await expect(
+        service.preview({
+          action: 'reorder',
+          parentRemId: 'parentA',
+          subsetRemIds: ['r1', 'r1'],
+          order: ['r1', 'r2'],
+        })
+      ).rejects.toThrow('subsetRemIds must not contain duplicates.');
+      await expect(
+        service.preview({
+          action: 'reorder',
+          parentRemId: 'parentA',
+          sort: { by: 'property' },
+        })
+      ).rejects.toThrow('sort.propertyRemId is required when sort.by is property.');
+      await expect(
+        service.preview({
+          action: 'reorder',
+          parentRemId: 'parentA',
+          sort: { by: 'title', propertyRemId: 'property_rem_id' },
+        })
+      ).rejects.toThrow('sort.propertyRemId is only valid when sort.by is property.');
+      await expect(
+        service.preview({
+          action: 'reorder',
+          parentRemId: 'parentA',
+          sort: { by: 'title', direction: 'sideways' as never },
+        })
+      ).rejects.toThrow('sort.direction must be asc or desc.');
+      await expect(
+        service.preview({
+          action: 'reorder',
+          parentRemId: 'parentA',
+          order: ['r1', 'r2', 'r3', 'r4'],
+        })
+      ).rejects.toThrow('Reorder would not change the order.');
+      await expect(
+        service.preview({
+          action: 'reorder',
+          parentRemId: 'parentA',
+          sort: { by: 'extraCardDetail' },
+        })
+      ).rejects.toThrow('Reorder would not change the order.');
+      expect(bridge.moveCalls).toHaveLength(0);
+    });
   });
 });

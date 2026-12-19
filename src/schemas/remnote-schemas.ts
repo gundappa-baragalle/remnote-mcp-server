@@ -320,6 +320,20 @@ export const UpdateNoteSchema = z
       .min(1)
       .optional()
       .describe('Set the back text (flashcard answer side) from typed tokens'),
+    frontCardHint: z
+      .string()
+      .nullable()
+      .optional()
+      .describe(
+        'Direct hint shown when practicing the front card (card-hint-back metadata), or null/empty to clear'
+      ),
+    backCardHint: z
+      .string()
+      .nullable()
+      .optional()
+      .describe(
+        'Direct hint shown when practicing the back card (card-hint-front metadata), or null/empty to clear'
+      ),
     timeoutMs: TimeoutMsSchema,
   })
   .strict()
@@ -331,12 +345,14 @@ export const UpdateNoteSchema = z
       value.highlight === undefined &&
       value.mergeFromRemId === undefined &&
       value.richText === undefined &&
-      value.richTextBack === undefined
+      value.richTextBack === undefined &&
+      value.frontCardHint === undefined &&
+      value.backCardHint === undefined
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message:
-          'remnote_update_note requires title, addAliases, removeAliases, or highlight (or mergeFromRemId, richText, richTextBack)',
+          'remnote_update_note requires title, addAliases, removeAliases, or highlight (or mergeFromRemId, richText, richTextBack, frontCardHint, backCardHint)',
       });
     }
 
@@ -594,7 +610,7 @@ export const CreateTableSchema = z
               .string()
               .optional()
               .describe(
-                'Requested column type; reported via typeApplied because RemNote assigns the actual property type'
+                'Requested column type: text (default), number, checkbox, date, single_select/select, multi_select, created_at, last_updated, image, url, definition. Applied when the SDK exposes a property-type setter; otherwise reported via typeApplied=false with typeNote.'
               ),
           })
           .strict()
@@ -868,6 +884,7 @@ export const AddSourceSchema = z
 
 export const PlanMovePreviewSchema = z
   .object({
+    action: z.literal('move').optional(),
     remId: z.string().min(1).describe('Rem ID to move (must have a parent Rem)'),
     newParentRemId: z.string().min(1).describe('Destination parent Rem ID'),
     position: InsertChildrenPositionSchema.default('last').describe(
@@ -893,6 +910,93 @@ export const PlanMovePreviewSchema = z
       });
     }
   });
+
+export const PlanSortSpecSchema = z
+  .object({
+    by: z
+      .enum(['title', 'extraCardDetail', 'property'])
+      .describe(
+        'Sort key: title (case-insensitive natural), extraCardDetail (Extra Card Detail marks), or property (tag property values)'
+      ),
+    direction: z
+      .enum(['asc', 'desc'])
+      .optional()
+      .describe(
+        'Sort direction (default asc; for extraCardDetail asc puts Extra Card Detail Rems last)'
+      ),
+    propertyRemId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('Property Rem ID; required when by is property'),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.by === 'property' && !value.propertyRemId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'sort.propertyRemId is required when sort.by is property',
+        path: ['propertyRemId'],
+      });
+    }
+    if (value.by !== 'property' && value.propertyRemId !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'sort.propertyRemId is only valid when sort.by is property',
+        path: ['propertyRemId'],
+      });
+    }
+  });
+
+export const PlanReorderPreviewSchema = z
+  .object({
+    action: z.literal('reorder'),
+    parentRemId: z.string().min(1).describe('Parent Rem whose direct children should be reordered'),
+    order: z
+      .array(z.string().min(1))
+      .min(2)
+      .optional()
+      .describe(
+        'Explicit target order for the selected children (all direct children when subsetRemIds is omitted)'
+      ),
+    sort: PlanSortSpecSchema.optional().describe(
+      'Sort specification for the selected children (stable; ties keep existing order)'
+    ),
+    subsetRemIds: z
+      .array(z.string().min(1))
+      .min(2)
+      .optional()
+      .describe(
+        'Optional subset of direct children to reorder or sort in place; omitted = all children'
+      ),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if ((value.order !== undefined) === (value.sort !== undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Reorder preview requires exactly one of order or sort',
+        path: ['order'],
+      });
+    }
+    if (value.order && new Set(value.order).size !== value.order.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'order must not contain duplicates',
+        path: ['order'],
+      });
+    }
+    if (value.subsetRemIds && new Set(value.subsetRemIds).size !== value.subsetRemIds.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'subsetRemIds must not contain duplicates',
+        path: ['subsetRemIds'],
+      });
+    }
+  });
+
+export const PlanPreviewSchema = z.union([PlanReorderPreviewSchema, PlanMovePreviewSchema]);
 
 export const PlanIdSchema = z
   .object({

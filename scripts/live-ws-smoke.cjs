@@ -11,7 +11,9 @@
  *      (e.g. `launchctl stop com.remnote.mcp-server`; start it again after).
  *   2. Run this script, then reconnect the plugin in RemNote (toggle the
  *      plugin off/on, or click Reconnect Now in the Automation Bridge panel).
- *   3. Optional env: BRIDGE_LIVE_PORT (default 3002), BRIDGE_LIVE_TOKEN
+ *   3. Run `npm run build` first so dist/plans.js exists for the plan
+ *      journal checks (move + reorder preview/apply/verify/undo).
+ *   4. Optional env: BRIDGE_LIVE_PORT (default 3002), BRIDGE_LIVE_TOKEN
  *      (expected plugin hello authToken), BRIDGE_LIVE_TIMEOUT_MS (default 60000).
  *
  * Exit code 0 when every check passes; 1 otherwise.
@@ -125,6 +127,16 @@ function request(action, payload = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
   });
 }
 
+// The plan journal is server-side (src/plans.ts), not a bridge action, so
+// drive it locally against this script's bridge connection. Requires a
+// prior `npm run build` so dist/plans.js exists.
+let planService = null;
+try {
+  planService = require('../dist/plans.js').createPlanService(request);
+} catch {
+  planService = null;
+}
+
 const results = [];
 function check(name, condition, detail) {
   const ok = Boolean(condition);
@@ -208,6 +220,43 @@ async function runChecks() {
         tokenRead.rawBackText &&
         tokenRead.rawBackText[0] === 'Answer side',
       tokenRead
+    );
+
+    const hintSet = await request('update_note', {
+      remId: conceptId,
+      frontCardHint: 'Smoke front hint',
+      backCardHint: 'Smoke back hint',
+    });
+    const hintRead = await request('read_note', {
+      remId: conceptId,
+      view: 'full',
+      contentMode: 'none',
+    });
+    check(
+      'update_note direct card hints set and read back',
+      hintSet.frontCardHint === 'Smoke front hint' &&
+        hintSet.backCardHint === 'Smoke back hint' &&
+        hintRead.frontCardHint === 'Smoke front hint' &&
+        hintRead.backCardHint === 'Smoke back hint',
+      { hintSet, hintRead }
+    );
+    const hintCleared = await request('update_note', {
+      remId: conceptId,
+      frontCardHint: null,
+      backCardHint: '',
+    });
+    const hintClearRead = await request('read_note', {
+      remId: conceptId,
+      view: 'full',
+      contentMode: 'none',
+    });
+    check(
+      'update_note direct card hints clear',
+      hintCleared.frontCardHint === null &&
+        hintCleared.backCardHint === null &&
+        hintClearRead.frontCardHint === undefined &&
+        hintClearRead.backCardHint === undefined,
+      { hintCleared, hintClearRead }
     );
 
     const imageSize = await request('set_image_size', { remId: conceptId, width: 300 });
@@ -323,6 +372,16 @@ async function runChecks() {
         table.tableRemId !== table.tablePortalRemId,
       table
     );
+    check(
+      'create_table column type reporting is honest',
+      table.columns[0].typeApplied === true &&
+        table.columns[0].actualType === 'text' &&
+        typeof table.columns[1].typeApplied === 'boolean' &&
+        (table.columns[1].typeApplied === true ||
+          (table.columns[1].typeApplied === false &&
+            typeof table.columns[1].typeNote === 'string')),
+      table.columns
+    );
     const statusProp = table.columns[0].propertyId;
     const row = await request('create_table_row', {
       tableRemId: table.tableRemId,
@@ -337,6 +396,17 @@ async function runChecks() {
         (r) => r.remId === row.remId && r.values[statusProp] === 'Active'
       ),
       tableRead
+    );
+    const propertyValues = await request('get_property_values', {
+      remIds: [row.remId],
+      propertyRemId: statusProp,
+    });
+    check(
+      'get_property_values reads the row property',
+      propertyValues.propertyRemId === statusProp &&
+        propertyValues.values[0].remId === row.remId &&
+        propertyValues.values[0].value === 'Active',
+      propertyValues
     );
 
     const link = await request('create_link_rem', {
@@ -417,24 +487,60 @@ async function runChecks() {
       { conceptRow, clozeRow }
     );
 
-    const plan = await request('plan_preview', {
-      remId: richId,
-      newParentRemId: docId,
-      position: 'first',
-    });
-    const applied = await request('plan_apply', { planId: plan.planId });
-    const verified = await request('plan_verify', { planId: plan.planId });
-    const undone = await request('plan_undo', { planId: plan.planId });
-    check(
-      'plan preview/apply/verify/undo restores original order',
-      plan.planId &&
-        applied.state === 'applied' &&
-        applied.intact === true &&
-        verified.state === 'applied' &&
-        undone.state === 'original' &&
-        undone.intact === true,
-      { plan, applied, verified, undone }
-    );
+    check('plan journal available from dist/plans.js', Boolean(planService), 'run npm run build first');
+    if (planService) {
+      const plan = await planService.preview({
+        remId: richId,
+        newParentRemId: docId,
+        position: 'first',
+      });
+      const applied = await planService.apply(plan.planId);
+      const verified = await planService.verify(plan.planId);
+      const undone = await planService.undo(plan.planId);
+      check(
+        'plan preview/apply/verify/undo restores original order',
+        plan.planId &&
+          plan.action === 'move' &&
+          applied.state === 'applied' &&
+          applied.intact === true &&
+          verified.state === 'applied' &&
+          undone.state === 'original' &&
+          undone.intact === true,
+        { plan, applied, verified, undone }
+      );
+
+      const reorderPlan = await planService.preview({
+        action: 'reorder',
+        parentRemId: imageParentId,
+        order: [childBId, childAId],
+      });
+      const reorderApplied = await planService.apply(reorderPlan.planId);
+      const reorderChildren = await request('list_children', {
+        parentRemId: imageParentId,
+        limit: 10,
+      });
+      const reorderOrder = (reorderChildren.children || []).map((child) => child.remId);
+      const reorderVerified = await planService.verify(reorderPlan.planId);
+      const reorderUndone = await planService.undo(reorderPlan.planId);
+      const restoredChildren = await request('list_children', {
+        parentRemId: imageParentId,
+        limit: 10,
+      });
+      const restoredOrder = (restoredChildren.children || []).map((child) => child.remId);
+      check(
+        'reorder plan preview/apply/verify/undo restores sibling order',
+        reorderPlan.planId &&
+          reorderPlan.action === 'reorder' &&
+          reorderApplied.state === 'applied' &&
+          reorderApplied.intact === true &&
+          reorderVerified.state === 'applied' &&
+          JSON.stringify(reorderOrder) === JSON.stringify([childBId, childAId]) &&
+          reorderUndone.state === 'original' &&
+          reorderUndone.intact === true &&
+          JSON.stringify(restoredOrder) === JSON.stringify([childAId, childBId]),
+        { reorderPlan, reorderApplied, reorderVerified, reorderUndone, reorderOrder, restoredOrder }
+      );
+    }
   } finally {
     if (status && status.acceptDeleteOperation === true) {
       try {

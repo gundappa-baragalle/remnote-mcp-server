@@ -301,7 +301,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_update_note',
     description:
-      'Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, optional text highlighting, typed rich text front/back composition, or merging another Rem into this one. The title supports exact Rem references as [[id:<remId>]].',
+      'Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, optional text highlighting, typed rich text front/back composition, direct card-hint editing (frontCardHint/backCardHint set or null/empty clear), or merging another Rem into this one. The title supports exact Rem references as [[id:<remId>]].',
     inputSchema: {
       type: 'object',
       properties: {
@@ -516,6 +516,16 @@ export const FALLBACK_TOOLS = [
             ],
           },
           description: 'Set the back text (flashcard answer side) from typed tokens',
+        },
+        frontCardHint: {
+          type: ['string', 'null'],
+          description:
+            'Hint shown when practicing the front card (card-hint-back metadata); null or empty clears it',
+        },
+        backCardHint: {
+          type: ['string', 'null'],
+          description:
+            'Hint shown when practicing the back card (card-hint-front metadata); null or empty clears it',
         },
         timeoutMs: {
           type: 'number',
@@ -901,7 +911,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_create_table',
     description:
-      'Create an Advanced Table: a tag/table Rem, a portal table view, and property columns. tableRemId is the canonical table Rem ID for remnote_create_table_row and remnote_read_table; tablePortalRemId is the portal view Rem. Requested column types are reported via typeApplied (RemNote assigns the actual property type). Requires write operations.',
+      'Create an Advanced Table: a tag/table Rem, a portal table view, and property columns. tableRemId is the canonical table Rem ID for remnote_create_table_row and remnote_read_table; tablePortalRemId is the portal view Rem. Column types are validated and applied when the RemNote SDK exposes a property-type setter; otherwise typeApplied=false and typeNote explains that RemNote assigns the actual property type in its table UI. Requires write operations.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -925,7 +935,8 @@ export const FALLBACK_TOOLS = [
               },
               type: {
                 type: 'string',
-                description: 'Requested column type (reported via typeApplied)',
+                description:
+                  'Requested column type: text (default), number, checkbox, date, single_select/select, multi_select, created_at, last_updated, image, url, definition',
               },
             },
             required: ['name'],
@@ -1290,40 +1301,83 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_plan_preview',
     description:
-      "Preview a move plan without writing to RemNote: snapshots both parents' child order plus content/marks/learning stamps for each child, saves a local plan receipt (plan ID), and returns before/after orders. top-level source Rems are rejected. Apply with remnote_plan_apply, inspect with remnote_plan_verify, or reverse with remnote_plan_undo.",
+      "Preview a reversible plan without writing to RemNote: either a move plan (`remId`, `newParentRemId`, `position`, optional `siblingRemId`) or a sibling reorder plan (`action: 'reorder'`, `parentRemId`, plus either an explicit `order` or a `sort` spec by title, extraCardDetail, or property, with optional `subsetRemIds`). Snapshots affected parent child orders plus content/marks/learning stamps for each child, saves a local plan receipt (plan ID), and returns before/after orders plus computed move steps. Top-level move sources are rejected; no-op reorders are rejected. Apply with remnote_plan_apply, inspect with remnote_plan_verify, or reverse with remnote_plan_undo.",
     inputSchema: {
       type: 'object',
       properties: {
+        action: {
+          type: 'string',
+          enum: ['move', 'reorder'],
+          description: "Plan action: 'move' (default) or 'reorder'",
+        },
         remId: {
           type: 'string',
-          description: 'Rem ID to move (must have a parent Rem)',
+          description: 'Move plan: Rem ID to move (must have a parent Rem)',
         },
         newParentRemId: {
           type: 'string',
-          description: 'Destination parent Rem ID',
+          description: 'Move plan: destination parent Rem ID',
         },
         position: {
           type: 'string',
           enum: ['first', 'last', 'before', 'after'],
-          description: 'Placement under the new parent (default: last)',
+          description: 'Move plan: placement under the new parent (default: last)',
         },
         siblingRemId: {
           type: 'string',
-          description: 'Sibling Rem ID required for before/after',
+          description: 'Move plan: sibling Rem ID required for before/after',
+        },
+        parentRemId: {
+          type: 'string',
+          description: 'Reorder plan: parent Rem whose direct children should be reordered',
+        },
+        order: {
+          type: 'array',
+          items: {
+            type: 'string',
+          },
+          description:
+            'Reorder plan: explicit target order for the selected children (all children when subsetRemIds is omitted)',
+        },
+        sort: {
+          type: 'object',
+          description:
+            'Reorder plan: sort selected children ({ by: title|extraCardDetail|property, direction?: asc|desc, propertyRemId? }); stable, missing property values sort last',
+          properties: {
+            by: {
+              type: 'string',
+              enum: ['title', 'extraCardDetail', 'property'],
+            },
+            direction: {
+              type: 'string',
+              enum: ['asc', 'desc'],
+            },
+            propertyRemId: {
+              type: 'string',
+            },
+          },
+          required: ['by'],
+        },
+        subsetRemIds: {
+          type: 'array',
+          items: {
+            type: 'string',
+          },
+          description:
+            'Reorder plan: optional subset of direct children to reorder/sort in their existing slots (omitted = all children)',
         },
         timeoutMs: {
           type: 'number',
           description: 'Per-call bridge wait timeout in milliseconds (max: 180000)',
         },
       },
-      required: ['remId', 'newParentRemId'],
       additionalProperties: false,
     },
   },
   {
     name: 'remnote_plan_apply',
     description:
-      'Apply a saved move plan by plan ID. Re-checks that the current state still matches the preview (stale plans are rejected with nothing written), performs the move, then verifies the after order and content/marks/learning stamps. If anything fails it reports Stopped and tells you to verify before further changes; already-applied plans are verified and returned.',
+      'Apply a saved move or reorder plan by plan ID. Re-checks that the current state still matches the preview (stale plans are rejected with nothing written), performs the move or computed move sequence, then verifies the after order and content/marks/learning stamps. If anything fails it reports Stopped and tells you to verify before further changes; already-applied plans are verified and returned.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1343,7 +1397,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_plan_verify',
     description:
-      'Read-only verification of a saved plan: reports whether RemNote is currently in the original, applied, partial, or diverged state and whether tracked content/marks/learning stamps are intact (problems list identifies missing/changed/unexpected Rems).',
+      'Read-only verification of a saved move or reorder plan: reports whether RemNote is currently in the original, applied, partial, or diverged state (completed/total reflect reorder move steps), and whether tracked content/marks/learning stamps are intact (problems list identifies missing/changed/unexpected Rems).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1363,7 +1417,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_plan_undo',
     description:
-      'Undo an applied move plan by plan ID: requires the current state to exactly match the applied state (diverged or content-changed states are refused without writing), moves the Rem back to its original parent/position, and verifies the original order and stamps. Already-original plans return alreadyRestored.',
+      'Undo an applied move or reorder plan by plan ID: requires the current state to exactly match the applied state (diverged or content-changed states are refused without writing), restores the original parent/order, and verifies the original order and stamps. Already-original plans return alreadyRestored.',
     inputSchema: {
       type: 'object',
       properties: {

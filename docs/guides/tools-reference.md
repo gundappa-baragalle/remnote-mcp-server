@@ -25,12 +25,12 @@ write may still complete in RemNote — verify current state before retrying and
 | `remnote_read_note` | Read note content | Retrieving details, reading hierarchies |
 | `remnote_get_media` | Retrieve managed image content | Fetching an embedded RemNote image by stable metadata ID |
 | `remnote_list_children` | List direct child Rems | Cheap branch traversal without subtree rendering |
-| `remnote_update_note` | Update note metadata/content | Renaming, aliases, highlighting, typed rich-text tokens, merging |
+| `remnote_update_note` | Update note metadata/content | Renaming, aliases, highlighting, typed rich-text tokens, card hints, merging |
 | `remnote_set_document_status` | Set document status | Dry-run-first document marking without removing concept/card status |
 | `remnote_move_note` | Move a Rem safely | Dry-run-first hierarchy reorganization |
 | `remnote_delete_note` | Delete a Rem and descendants | Guarded permanent deletion (dry-run default, bridge setting opt-in) |
 | `remnote_set_rem_features` | Set powerup features | Extra Card Detail, Todo, Code, quote/list-item, applied template |
-| `remnote_create_table` | Create an Advanced Table | Table/tag + property columns from name/type definitions |
+| `remnote_create_table` | Create an Advanced Table | Table/tag + property columns from name/type definitions (types applied when the SDK exposes a setter) |
 | `remnote_create_table_row` | Add a table row | Tagged row Rem with initial property values |
 | `remnote_manage_portal` | Manage portals | Create portals, add/remove Rems, read included Rems without reparenting |
 | `remnote_create_link_rem` | Create an external link Rem | http(s) link Rem with optional Title powerup text |
@@ -39,10 +39,10 @@ write may still complete in RemNote — verify current state before retrying and
 | `remnote_set_image_size` | Size images | Display width/height on a field or widths for descendant images |
 | `remnote_set_font_size` | Set heading size | H1/H2/H3 or clear |
 | `remnote_add_source` | Add a source | Attach an existing Rem (e.g. PDF) as a source |
-| `remnote_plan_preview` | Preview a reversible move plan | Saves a local receipt with before/after orders and content/marks/learning stamps |
-| `remnote_plan_apply` | Apply a saved move plan | Stale-plan rejection, post-write verification |
-| `remnote_plan_verify` | Verify a saved plan | Read-only state check (original/applied/partial/diverged) and stamp integrity |
-| `remnote_plan_undo` | Undo an applied plan | Restores original parent/position; refuses diverged states |
+| `remnote_plan_preview` | Preview a reversible move or sibling reorder plan | Saves a local receipt with before/after orders and content/marks/learning stamps |
+| `remnote_plan_apply` | Apply a saved move/reorder plan | Stale-plan rejection, post-write verification |
+| `remnote_plan_verify` | Verify a saved plan | Read-only state check (original/applied/partial/diverged), move-step progress, and stamp integrity |
+| `remnote_plan_undo` | Undo an applied move/reorder plan | Restores original parent/order; refuses diverged states |
 | `remnote_insert_children` | Insert child Rems | Ordered hierarchy maintenance, tag descriptions |
 | `remnote_replace_children` | Replace direct child Rems | Explicitly approved destructive rewrites |
 | `remnote_update_tags` | Mutate tags by exact Rem ID | Production tagging workflows |
@@ -428,13 +428,19 @@ rich-text front/back composition, or merging another Rem into this one.
 | `mergeFromRemId` | string | No | Merge this source Rem into the target (keeps the source name as an alias); must differ from `remId` |
 | `richText` | token[] | No | Set the front text from typed tokens (cannot be combined with `title`) |
 | `richTextBack` | token[] | No | Set the back text (flashcard answer side) from typed tokens |
+| `frontCardHint` | string \| null | No | Direct hint shown when practicing the front card (`card-hint-back` metadata); `null` or empty clears |
+| `backCardHint` | string \| null | No | Direct hint shown when practicing the back card (`card-hint-front` metadata); `null` or empty clears |
 
 Rich-text tokens are objects with `type`: `text` (`value`), `rem` (`remId`), `image` (`url`, optional `width`/`height`),
 `link` (`url`, optional `value`), or `code` (`value`, optional `language`). Image and link URLs must be http(s).
 
-At least one of `title`, `addAliases`, `removeAliases`, `highlight`, `mergeFromRemId`, `richText`, or `richTextBack` is
-required. Adding an existing alias and removing a missing alias are idempotent. The same normalized alias cannot appear
-in both operations.
+At least one of `title`, `addAliases`, `removeAliases`, `highlight`, `mergeFromRemId`, `richText`, `richTextBack`,
+`frontCardHint`, or `backCardHint` is required. Adding an existing alias and removing a missing alias are idempotent.
+The same normalized alias cannot appear in both operations.
+
+When `frontCardHint`/`backCardHint` are supplied, the result echoes the current `frontCardHint` and `backCardHint`
+(`null` when absent). Hint edits compose with the other update fields in one transaction; `/hint` child lines in
+markdown writes remain supported as an alternative on creation.
 
 **Notes:**
 
@@ -557,7 +563,13 @@ metadata. Full views (`view: "full"`) expose `frontCardHint`/`backCardHint` on s
 
 Create an Advanced Table: a tag/table Rem, a portal table view Rem, and property columns. `tableRemId` is the
 canonical table Rem ID to pass to `remnote_create_table_row` and `remnote_read_table`; `tablePortalRemId` is the portal
-view Rem ID. Requested column types are reported via `typeApplied` because RemNote assigns the actual property type.
+view Rem ID.
+
+Requested column types are validated and normalized (`text`, `number`, `checkbox`, `date`, `single_select`/`select`,
+`multi_select`, `created_at`, `last_updated`, `image`, `url`, `definition`; aliases like `single-select` are accepted).
+Types are applied only when the RemNote SDK exposes a property-type setter; SDK 0.0.46 exposes solely
+`getPropertyType()`, so non-text columns are created as text with `typeApplied: false` and an explanatory `typeNote`.
+Unknown type names fail before any Rem is created. Set non-text column types in RemNote's table UI.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -669,9 +681,12 @@ Add an existing Rem (e.g. a PDF or URL Rem) as a source of another Rem and retur
 
 ## remnote_plan_preview
 
-Preview a reversible move plan without writing to RemNote. Saves a local plan receipt (mode 0600 under
-`~/.remnote-mcp-server/plans`, override with `REMNOTE_PLANS_DIR`) containing both parents' before/after child orders
-and per-child content/marks/learning stamps. The source Rem must have a parent Rem (top-level moves are rejected).
+Preview a reversible move or sibling reorder plan without writing to RemNote. Saves a local plan receipt (mode 0600
+under `~/.remnote-mcp-server/plans`, override with `REMNOTE_PLANS_DIR`) containing affected parents' before/after child
+orders and per-child content/marks/learning stamps. The source Rem must have a parent Rem (top-level moves are
+rejected); no-op reorders are rejected.
+
+**Move plan** (default action, or `action: "move"`):
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -680,14 +695,25 @@ and per-child content/marks/learning stamps. The source Rem must have a parent R
 | `position` | `"first" \| "last" \| "before" \| "after"` | No | Placement under the new parent (default: `last`) |
 | `siblingRemId` | string | For `before`/`after` | Sibling Rem ID in the destination |
 
-Returns `planId`, `remId`, `title`, `oldParentRemId`, `newParentRemId`, `position`, `beforeOrders`, and `afterOrders`.
+**Reorder plan** (`action: "reorder"`):
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `parentRemId` | string | Yes | Parent Rem whose direct children are reordered/sorted |
+| `order` | string[] | One of `order`/`sort` | Explicit target order for the selected children (all children when `subsetRemIds` is omitted) |
+| `sort` | `{ by, direction?, propertyRemId? }` | One of `order`/`sort` | Sort key: `title` (case-insensitive natural), `extraCardDetail` (asc moves Extra Card Detail Rems last), or `property` (tag property values; missing values last; stable ties) |
+| `subsetRemIds` | string[] | No | Optional subset of direct children to reorder/sort in their existing slots |
+
+Returns `planId`, `action`, `beforeOrders`, `afterOrders`, and the computed `moves` sequence (plus move or reorder
+metadata such as `parentRemId`, `subsetRemIds`, or `sort`). Reorder apply/undo execute that sequence of same-parent
+moves.
 
 ## remnote_plan_apply
 
-Apply a saved move plan by `planId`. Re-checks that the current state still matches the preview (stale previews are
-rejected with nothing written), performs the move, then verifies the after order and stamps. On failure it reports
-`Stopped. Verify plan <planId> before any further changes.`; already-applied plans are verified and returned with
-`alreadyApplied: true`.
+Apply a saved move or reorder plan by `planId`. Re-checks that the current state still matches the preview (stale
+previews are rejected with nothing written), performs the move or computed move sequence, then verifies the after order
+and stamps. On failure it reports `Stopped. Verify plan <planId> before any further changes.`; already-applied plans
+are verified and returned with `alreadyApplied: true`.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -696,7 +722,8 @@ rejected with nothing written), performs the move, then verifies the after order
 ## remnote_plan_verify
 
 Read-only verification of a saved plan. Reports `phase`, `state` (`original`, `partial`, `applied`, `diverged`), `intact`,
-and `problems` (`{ id, issue }` for missing/unexpected/changed items).
+`problems` (`{ id, issue }` for missing/unexpected/changed items), and `completed`/`total` move-step progress for reorder
+plans.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -704,8 +731,8 @@ and `problems` (`{ id, issue }` for missing/unexpected/changed items).
 
 ## remnote_plan_undo
 
-Undo an applied move plan: requires the current state to exactly match the applied state (diverged or content-changed
-states are refused without writing), moves the Rem back to its original parent/position, and verifies the original
+Undo an applied move or reorder plan: requires the current state to exactly match the applied state (diverged or
+content-changed states are refused without writing), restores the original parent/order, and verifies the original
 order and stamps. Already-original plans return `alreadyRestored: true`.
 
 | Parameter | Type | Required | Description |

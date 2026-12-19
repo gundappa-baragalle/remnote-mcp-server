@@ -199,13 +199,17 @@ After installing the LaunchAgent, `remnote-mcp-server daemon status|start|stop|r
 | `remnote_search_by_tag`   | Search by exact tag Rem ID with ancestor-context resolution |
 | `remnote_read_note`       | Read note by ID with metadata, optional tag IDs/names, and markdown or structured content |
 | `remnote_get_media`       | Retrieve one validated RemNote-managed image as MCP-native image content |
-| `remnote_update_note`     | Update title and add/remove real aliases |
+| `remnote_update_note`     | Update title/aliases/highlight, rich text, direct card hints, or merge another Rem |
 | `remnote_set_document_status` | Preview or set document status while preserving concept/card status |
 | `remnote_insert_children` | Insert child Rems at deterministic positions |
 | `remnote_replace_children` | Replace direct content children while preserving parent metadata |
 | `remnote_update_tags`     | Add or remove tags by exact tag Rem ID |
 | `remnote_append_journal`  | Append hierarchical content to today's daily document with optional tag Rem IDs |
 | `remnote_read_table`      | Read Advanced Table columns, rows, and typed property metadata |
+| `remnote_plan_preview`    | Preview a reversible move or sibling reorder/sort plan (no RemNote writes) |
+| `remnote_plan_apply`      | Apply a saved plan by ID with stale-check and post-write verification |
+| `remnote_plan_verify`     | Verify a saved plan state, step progress, and content/marks/learning stamps |
+| `remnote_plan_undo`       | Restore an applied plan's original parent/order |
 | `remnote_get_playbook`    | Get recommended MCP usage/navigation playbook |
 | `remnote_status`          | Check connection status and statistics         |
 
