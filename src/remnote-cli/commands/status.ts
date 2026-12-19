@@ -22,6 +22,27 @@ export function registerStatusCommand(program: Command): void {
             const cliVersion = r.cliVersion ? `CLI: v${r.cliVersion}` : '';
             const lines = [`Bridge: ${connected}${pluginVersion}`];
             if (cliVersion) lines.push(cliVersion);
+            if (
+              r.acceptWriteOperations !== undefined ||
+              r.acceptReplaceOperation !== undefined ||
+              r.acceptDeleteOperation !== undefined
+            ) {
+              lines.push(
+                `Gates: writes=${String(r.acceptWriteOperations ?? '?')} replace=${String(r.acceptReplaceOperation ?? '?')} delete=${String(r.acceptDeleteOperation ?? '?')}`
+              );
+            }
+            if (
+              r.powerupRemIds &&
+              typeof r.powerupRemIds === 'object' &&
+              !Array.isArray(r.powerupRemIds)
+            ) {
+              const entries = Object.entries(r.powerupRemIds as Record<string, unknown>).map(
+                ([k, v]) => `${k}=${String(v)}`
+              );
+              if (entries.length > 0) {
+                lines.push(`Powerups: ${entries.join(' ')}`);
+              }
+            }
             if (r.version_warning) lines.push(`WARNING: ${r.version_warning}`);
             return lines.join('\n');
           })

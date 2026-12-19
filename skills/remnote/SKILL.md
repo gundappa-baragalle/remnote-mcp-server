@@ -217,7 +217,8 @@ child lines under a card become card hints; paste mode does not interpret those 
     (places the correct option first because SDK 0.0.46 has no correct-answer setter; options shuffle in practice;
     `--front-card-hint` renders as a lightbulb hint pill on the MC card, while `backCardHint` is unsupported on
     forward-only MC cards). Bulk mode: `remnote-cli create-mcq --file questions.json --parent-id <id>` runs
-    sequentially and reports created IDs plus per-item failures without aborting the batch.
+    sequentially and reports created IDs plus per-item failures without aborting the batch; add `--dry-run` to validate
+    the entire JSON file locally without creating any Rems.
   - Editing existing MC Rems: `set-rem-features` supports `--multiple-choice`, `--card-item`, and
     `--multiple-choice-correct` (honest `multipleChoiceCorrectNote` when no SDK setter is exposed).
   - In markdown content for `create`/`insert-children`/`replace-children`, lines starting with `/extra` become Extra

@@ -228,4 +228,69 @@ describe('command text output', () => {
     expect(output).toContain('Results truncated: cursor_snapshot_limit');
     executeSpy.mockRestore();
   });
+
+  it('formats aliasDetails, hints, and features in read --text output', async () => {
+    const { output, executeSpy } = await runTextCommand(['read', 'rem-1', '--view', 'full'], {
+      remId: 'rem-1',
+      title: 'Mercury',
+      remType: 'concept',
+      aliasDetails: [{ aliasRemId: 'alias-1', text: 'First Planet' }],
+      frontCardHint: 'Closest to Sun',
+      backCardHint: 'Small rocky planet',
+      features: {
+        isExtraCardDetail: false,
+        todoStatus: 'todo',
+        isQuote: false,
+        isListItem: false,
+        multipleChoice: true,
+        isCardItem: false,
+      },
+    });
+
+    expect(output).toContain('Aliases: First Planet [alias-1]');
+    expect(output).toContain('Front hint: Closest to Sun');
+    expect(output).toContain('Back hint: Small rocky planet');
+    expect(output).toContain('Features: todo=todo, multipleChoice');
+    executeSpy.mockRestore();
+  });
+
+  it('formats gates and powerupRemIds in status --text output', async () => {
+    const { output, executeSpy } = await runTextCommand(['status'], {
+      connected: true,
+      pluginVersion: '0.23.1',
+      cliVersion: '0.23.1',
+      acceptWriteOperations: true,
+      acceptReplaceOperation: false,
+      acceptDeleteOperation: false,
+      powerupRemIds: { x: 'px', mc: 'pmc' },
+    });
+
+    expect(output).toContain('Gates: writes=true replace=false delete=false');
+    expect(output).toContain('Powerups: x=px mc=pmc');
+    executeSpy.mockRestore();
+  });
+
+  it('formats echoed card hints in update --text and step progress in plan-verify --text', async () => {
+    const upd = await runTextCommand(['update', 'rem-1', '--front-card-hint', 'New hint'], {
+      remIds: ['rem-1'],
+      titles: ['Mercury'],
+      frontCardHint: 'New hint',
+      backCardHint: null,
+    });
+    expect(upd.output).toContain('Front hint: New hint');
+    expect(upd.output).toContain('Back hint: (cleared)');
+    upd.executeSpy.mockRestore();
+
+    const plan = await runTextCommand(['plan-verify', 'plan-1'], {
+      planId: 'plan-1',
+      phase: 'applied',
+      state: 'partial',
+      intact: false,
+      completed: 2,
+      total: 4,
+      problems: [],
+    });
+    expect(plan.output).toContain('steps=2/4');
+    plan.executeSpy.mockRestore();
+  });
 });

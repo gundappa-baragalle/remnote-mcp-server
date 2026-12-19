@@ -4,6 +4,7 @@ import { createCommandClient } from '../client/command-client.js';
 import { formatResult, formatError, type OutputFormat } from '../output/formatter.js';
 import { EXIT } from '../config.js';
 import { validateNotFlag } from './arg-utils.js';
+import { CreateMultipleChoiceSchema } from '../../schemas/remnote-schemas.js';
 
 interface McqResult {
   questionRemId: string;
@@ -20,6 +21,14 @@ interface BulkMcqResult {
   failed: number;
   created: Array<McqResult & { index: number }>;
   failures: Array<{ index: number; question?: string; error: string }>;
+}
+
+interface BulkMcqDryRunResult {
+  dryRun: true;
+  total: number;
+  valid: number;
+  invalid: number;
+  items: Array<{ index: number; question?: string; valid: boolean; error?: string }>;
 }
 
 function parseNonNegativeInt(value: string, label: string): number {
@@ -139,6 +148,10 @@ export function registerCreateMcqCommand(program: Command): void {
       validate
     )
     .option(
+      '--dry-run',
+      'With --file, validate every item locally against the MCQ schema without creating any Rems'
+    )
+    .option(
       '--timeout-ms <ms>',
       'Per-call bridge wait timeout in milliseconds',
       (value: string) => {
@@ -152,6 +165,10 @@ export function registerCreateMcqCommand(program: Command): void {
       const client = createCommandClient(program);
 
       try {
+        if (opts.dryRun && opts.file === undefined) {
+          throw new Error('--dry-run is only supported with --file.');
+        }
+
         if (opts.file !== undefined) {
           if (
             opts.question !== undefined ||
@@ -168,6 +185,78 @@ export function registerCreateMcqCommand(program: Command): void {
           }
 
           const items = await loadBulkItems(opts.file as string);
+          if (opts.dryRun) {
+            const reportItems: BulkMcqDryRunResult['items'] = [];
+            let validCount = 0;
+            for (let index = 0; index < items.length; index += 1) {
+              const rawItem = items[index];
+              if (!isPlainObject(rawItem)) {
+                reportItems.push({
+                  index,
+                  valid: false,
+                  error: 'Item must be a JSON object with question, options, and correctOption.',
+                });
+                continue;
+              }
+              const candidate: Record<string, unknown> = { ...rawItem };
+              if (candidate.parentRemId === undefined && opts.parentId !== undefined) {
+                candidate.parentRemId = opts.parentId;
+              }
+              if (candidate.timeoutMs === undefined && opts.timeoutMs !== undefined) {
+                candidate.timeoutMs = opts.timeoutMs;
+              }
+              const parsed = CreateMultipleChoiceSchema.safeParse(candidate);
+              if (parsed.success) {
+                validCount += 1;
+                reportItems.push({
+                  index,
+                  question: parsed.data.question,
+                  valid: true,
+                });
+              } else {
+                const detail = parsed.error.issues
+                  .map((issue) =>
+                    issue.path.length > 0
+                      ? `${issue.path.join('.')}: ${issue.message}`
+                      : issue.message
+                  )
+                  .join('; ');
+                reportItems.push({
+                  index,
+                  ...(typeof rawItem.question === 'string' ? { question: rawItem.question } : {}),
+                  valid: false,
+                  error: detail,
+                });
+              }
+            }
+            const dryRunResult: BulkMcqDryRunResult = {
+              dryRun: true,
+              total: items.length,
+              valid: validCount,
+              invalid: items.length - validCount,
+              items: reportItems,
+            };
+            console.log(
+              formatResult(dryRunResult, format, (data) => {
+                const r = data as BulkMcqDryRunResult;
+                const lines = [
+                  `Dry run MCQ: ${r.valid}/${r.total} valid, ${r.invalid} invalid (no Rems created)`,
+                ];
+                for (const item of r.items) {
+                  lines.push(
+                    item.valid
+                      ? `  [${item.index}] VALID${item.question ? ` (${item.question})` : ''}`
+                      : `  [${item.index}] INVALID${item.question ? ` (${item.question})` : ''}: ${item.error}`
+                  );
+                }
+                return lines.join('\n');
+              })
+            );
+            if (dryRunResult.invalid > 0) {
+              process.exitCode = EXIT.ERROR;
+            }
+            return;
+          }
           const created: BulkMcqResult['created'] = [];
           const failures: BulkMcqResult['failures'] = [];
 

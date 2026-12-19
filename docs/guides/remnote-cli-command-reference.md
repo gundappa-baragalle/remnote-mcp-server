@@ -466,10 +466,11 @@ remnote-cli create-mcq \
 | `--explanation <text>` | none | Extra Card Detail child under the question |
 | `--front-card-hint <text>` | none | Optional hint pill shown on the MC card during practice |
 | `--file <path>` | none | Bulk JSON array file (`-` for stdin) of `{ question, options, correctOption, parentRemId?, explanation?, frontCardHint?, timeoutMs? }`; sequential, reports `created` and `failures` without aborting |
+| `--dry-run` | false | With `--file`, validate every item locally against the MCQ schema without calling the bridge or creating Rems |
 | `--timeout-ms <ms>` | server default | Per-call bridge wait timeout in ms |
 
-In `--file` mode the exit code is `0` when all items succeed and `1` when any item fails (after printing the full JSON
-or `--text` summary).
+In `--file` mode the exit code is `0` when all items succeed (or pass `--dry-run`) and `1` when any item fails (after
+printing the full JSON or `--text` summary).
 
 ## create-table
 

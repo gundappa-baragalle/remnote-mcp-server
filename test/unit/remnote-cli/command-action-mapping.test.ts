@@ -1474,4 +1474,65 @@ describe('command bridge action mapping', () => {
       logSpy.mockRestore();
     }
   });
+
+  it('validates create-mcq --file --dry-run locally without calling execute', async () => {
+    const filePath = await createTempContentFile(
+      JSON.stringify([
+        {
+          question: 'Valid Q?',
+          options: [{ text: 'A' }, { text: 'B' }],
+          correctOption: 1,
+          frontCardHint: 'Hint ok',
+        },
+        {
+          question: 'Invalid backCardHint?',
+          options: [{ text: 'A' }, { text: 'B' }],
+          correctOption: 0,
+          backCardHint: 'nope',
+        },
+        {
+          question: 'Dup?',
+          options: [{ text: 'Same' }, { text: ' Same ' }],
+          correctOption: 0,
+        },
+      ])
+    );
+
+    const executeSpy = vi.spyOn(McpServerClient.prototype, 'execute');
+    const logs: string[] = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((msg) => {
+      logs.push(String(msg));
+    });
+    const previousExitCode = process.exitCode;
+    process.exitCode = undefined;
+
+    try {
+      const program = createProgram('0.1.0-test');
+      await program.parseAsync(
+        ['node', 'remnote-cli', 'create-mcq', '--file', filePath, '--dry-run'],
+        { from: 'node' }
+      );
+
+      expect(executeSpy).not.toHaveBeenCalled();
+      const parsed = JSON.parse(logs.join('\n')) as {
+        dryRun: boolean;
+        total: number;
+        valid: number;
+        invalid: number;
+        items: Array<{ index: number; valid: boolean; error?: string }>;
+      };
+      expect(parsed.dryRun).toBe(true);
+      expect(parsed.total).toBe(3);
+      expect(parsed.valid).toBe(1);
+      expect(parsed.invalid).toBe(2);
+      expect(parsed.items[0].valid).toBe(true);
+      expect(parsed.items[1].valid).toBe(false);
+      expect(parsed.items[2].valid).toBe(false);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = previousExitCode;
+      executeSpy.mockRestore();
+      logSpy.mockRestore();
+    }
+  });
 });

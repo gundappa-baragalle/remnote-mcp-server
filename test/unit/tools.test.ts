@@ -1590,7 +1590,7 @@ describe('Tool Handlers - get_playbook', () => {
       params: { name: 'remnote_get_playbook', arguments: {} },
     })) as ToolSuccessResult;
 
-    expect(result.structuredContent?.playbookVersion).toBe('1.16.0');
+    expect(result.structuredContent?.playbookVersion).toBe('1.17.0');
     expect(Array.isArray(result.structuredContent?.decisionTree)).toBe(true);
     expect((result.structuredContent?.decisionTree as unknown[])?.length).toBeGreaterThan(0);
     expect(result.structuredContent?.decisionTree).toContain(
@@ -2358,5 +2358,12 @@ describe('Tool Handlers - plan journal', () => {
       expect(bad.isError).toBe(true);
     }
     expect(sendRequest).not.toHaveBeenCalled();
+  });
+
+  it('includes aliasDetails schema on remnote_read_note outputSchema', () => {
+    const readTool = ALL_TOOLS.find((tool) => tool.name === 'remnote_read_note');
+    const props = (readTool?.outputSchema as { properties?: Record<string, unknown> } | undefined)
+      ?.properties;
+    expect(props?.aliasDetails).toBeDefined();
   });
 });

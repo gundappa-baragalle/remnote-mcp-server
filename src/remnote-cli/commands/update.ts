@@ -155,13 +155,27 @@ export function registerUpdateCommand(program: Command): void {
         const result = await client.execute('update_note', payload);
         console.log(
           formatResult(result, format, (data) => {
-            const r = data as { remIds?: string[]; titles?: string[] };
+            const r = data as {
+              remIds?: string[];
+              titles?: string[];
+              frontCardHint?: string | null;
+              backCardHint?: string | null;
+            };
             const ids = r.remIds || [];
             const titles = r.titles || [];
-            if (ids.length === 0) return `Updated note ${remId} (no Rems created)`;
-            return titles
-              .map((t, i) => `Updated/Created: ${t || '(untitled)'} (ID: ${ids[i] || 'unknown'})`)
-              .join('\n');
+            const lines =
+              ids.length === 0
+                ? [`Updated note ${remId} (no Rems created)`]
+                : titles.map(
+                    (t, i) => `Updated/Created: ${t || '(untitled)'} (ID: ${ids[i] || 'unknown'})`
+                  );
+            if (r.frontCardHint !== undefined) {
+              lines.push(`Front hint: ${r.frontCardHint === null ? '(cleared)' : r.frontCardHint}`);
+            }
+            if (r.backCardHint !== undefined) {
+              lines.push(`Back hint: ${r.backCardHint === null ? '(cleared)' : r.backCardHint}`);
+            }
+            return lines.join('\n');
           })
         );
       } catch (error) {

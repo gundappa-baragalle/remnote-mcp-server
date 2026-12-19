@@ -13,13 +13,19 @@ function formatPlanState(data: unknown): string {
     problems?: Array<{ id: string; issue: string }>;
     alreadyApplied?: boolean;
     alreadyRestored?: boolean;
+    completed?: number;
+    total?: number;
   };
   const problems = (r.problems ?? []).map((p) => `${p.id}:${p.issue}`).join(', ');
   const flags = [
     r.alreadyApplied ? 'alreadyApplied' : undefined,
     r.alreadyRestored ? 'alreadyRestored' : undefined,
   ].filter(Boolean);
-  return `Plan ${r.planId ?? '?'}: phase=${r.phase ?? '?'} state=${r.state ?? '?'} intact=${String(r.intact ?? '?')} problems=${(r.problems ?? []).length}${problems ? ` [${problems}]` : ''}${flags.length ? ` (${flags.join(', ')})` : ''}`;
+  const progress =
+    typeof r.completed === 'number' && typeof r.total === 'number'
+      ? ` steps=${r.completed}/${r.total}`
+      : '';
+  return `Plan ${r.planId ?? '?'}: phase=${r.phase ?? '?'} state=${r.state ?? '?'} intact=${String(r.intact ?? '?')}${progress} problems=${(r.problems ?? []).length}${problems ? ` [${problems}]` : ''}${flags.length ? ` (${flags.join(', ')})` : ''}`;
 }
 
 async function runPlanAction(
