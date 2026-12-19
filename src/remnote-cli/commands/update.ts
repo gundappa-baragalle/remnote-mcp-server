@@ -17,6 +17,7 @@ async function resolveRichTextTokens(
     filePath: file,
     inlineFlag,
     fileFlag,
+    preserveEscapes: true,
   });
   if (raw === undefined) return undefined;
   let parsed: unknown;

@@ -26,7 +26,7 @@ export function registerJournalCommand(program: Command): void {
 
       try {
         // Validate shifting for positional content
-        checkPayloadForFlags({ content: positionalContent }, program);
+        checkPayloadForFlags({ content: positionalContent }, subprogram);
 
         const content = await resolveJournalContent({
           positionalContent: positionalContent as string | undefined,

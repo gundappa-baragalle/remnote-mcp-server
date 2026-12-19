@@ -32,6 +32,13 @@ export const WRITE_BRIDGE_ACTIONS = new Set([
   'move_note',
   'delete_note',
   'set_rem_features',
+  'create_table',
+  'create_table_row',
+  'create_link_rem',
+  'set_rich_text',
+  'set_image_size',
+  'set_font_size',
+  'add_source',
 ]);
 
 /** Bridge actions that only read RemNote state. */
@@ -42,14 +49,34 @@ export const READ_BRIDGE_ACTIONS = new Set([
   'list_children',
   'read_table',
   'get_media_locator',
+  'query_cards',
+  'get_property_values',
 ]);
+
+function isWriteBridgeAction(action: string, payload?: Record<string, unknown>): boolean {
+  if (action === 'manage_portal') {
+    return payload?.operation !== 'read';
+  }
+  return WRITE_BRIDGE_ACTIONS.has(action);
+}
+
+function isReadBridgeAction(action: string, payload?: Record<string, unknown>): boolean {
+  if (action === 'manage_portal') {
+    return payload?.operation === 'read';
+  }
+  return READ_BRIDGE_ACTIONS.has(action);
+}
 
 /**
  * Resolve the effective per-request timeout: an explicit caller-supplied
  * timeout wins; otherwise writes default to 60s, reads to 30s, and all other
  * actions (get_status, unknown) keep the legacy 15s default.
  */
-export function resolveRequestTimeout(action: string, timeoutMs?: number): number {
+export function resolveRequestTimeout(
+  action: string,
+  timeoutMs?: number,
+  payload?: Record<string, unknown>
+): number {
   if (timeoutMs !== undefined) {
     if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_REQUEST_TIMEOUT_MS) {
       throw new Error(
@@ -58,17 +85,17 @@ export function resolveRequestTimeout(action: string, timeoutMs?: number): numbe
     }
     return timeoutMs;
   }
-  if (WRITE_BRIDGE_ACTIONS.has(action)) {
+  if (isWriteBridgeAction(action, payload)) {
     return WRITE_REQUEST_TIMEOUT_MS;
   }
-  if (READ_BRIDGE_ACTIONS.has(action)) {
+  if (isReadBridgeAction(action, payload)) {
     return READ_REQUEST_TIMEOUT_MS;
   }
   return REQUEST_TIMEOUT_MS;
 }
 
-function timeoutError(action: string, timeoutMs: number): Error {
-  if (WRITE_BRIDGE_ACTIONS.has(action)) {
+function timeoutError(action: string, timeoutMs: number, payload?: Record<string, unknown>): Error {
+  if (isWriteBridgeAction(action, payload)) {
     return new Error(
       `Request timeout: ${action} after ${timeoutMs}ms. Outcome unknown: the bridge may still complete this write after the timeout. ` +
         'Verify the current state (for example with remnote_read_note or remnote_status) before retrying; do not blindly retry writes.'
@@ -281,7 +308,7 @@ export class WebSocketServer {
         'RemNote plugin not connected. Please ensure the plugin is installed and running.'
       );
     }
-    const effectiveTimeoutMs = resolveRequestTimeout(action, timeoutMs);
+    const effectiveTimeoutMs = resolveRequestTimeout(action, timeoutMs, payload);
 
     const id = randomUUID();
     const request: BridgeRequest = { id, action, payload };
@@ -297,7 +324,7 @@ export class WebSocketServer {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.pendingRequests.delete(id);
-        reject(timeoutError(action, effectiveTimeoutMs));
+        reject(timeoutError(action, effectiveTimeoutMs, payload));
       }, effectiveTimeoutMs);
 
       this.pendingRequests.set(id, {

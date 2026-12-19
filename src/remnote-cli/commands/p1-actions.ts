@@ -25,6 +25,7 @@ async function parseJsonFromInput(
     filePath: file,
     inlineFlag,
     fileFlag,
+    preserveEscapes: true,
   });
   if (raw === undefined) return undefined;
   try {
@@ -301,6 +302,9 @@ export function registerQueryCardsCommand(program: Command): void {
           payload.fields = fields;
         }
         if (opts.limit !== undefined) {
+          if (!/^\d+$/.test(String(opts.limit))) {
+            throw new Error('--limit must be a positive integer.');
+          }
           const limit = Number.parseInt(opts.limit, 10);
           if (!Number.isInteger(limit) || limit < 1)
             throw new Error('--limit must be a positive integer.');

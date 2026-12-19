@@ -169,7 +169,7 @@ export const FALLBACK_TOOLS = [
         timeoutMs: {
           type: 'number',
           description:
-            'Per-call bridge wait timeout in milliseconds (1-60000, default: 15000). Does not cancel plugin-side work.',
+            'Per-call bridge wait timeout in milliseconds (1-180000, default: 30000). Does not cancel plugin-side work.',
         },
       },
       required: ['tagRemId'],

@@ -176,7 +176,6 @@ Search your RemNote knowledge base with full-text search.
 | `contentMode` | string | No | Content mode: `none` (default), `markdown`, or `structured` |
 | `view` | string | No | Output detail level: `compact`, `standard` (default), or `full` |
 | `ancestorDepth` | number | No | Number of parent Rems to include, direct parent first |
-| `includeMediaMetadata` | boolean | No | Include ordered root image metadata for follow-up retrieval |
 | `depth` | number | No | Max child depth for rendered content (0-10, default: 1) |
 | `parentRemId` | string | No | Non-empty Rem ID to scope search within this Rem's subtree |
 
@@ -287,7 +286,7 @@ Search by exact tag Rem ID. By default, returns resolved ancestor context target
 | `resultMode` | string | No | `context` (default) returns resolved context targets with `matchedRems`; `tagged` returns direct tagged Rems with context metadata |
 | `limit` | number | No | Maximum results to return (1-150, default: 50) |
 | `cursor` | string | No | Opaque cursor from a previous `remnote_search_by_tag` response |
-| `timeoutMs` | number | No | Per-call bridge wait timeout in milliseconds (1-60000, default: 15000); does not cancel plugin-side work |
+| `timeoutMs` | number | No | Per-call bridge wait timeout in milliseconds (1-180000, default: 30000); does not cancel plugin-side work |
 | `contentMode` | string | No | Content mode: `none` (default), `markdown`, or `structured` |
 | `view` | string | No | Output detail level: `compact`, `standard` (default), or `full` |
 | `ancestorDepth` | number | No | Number of parent Rems to include on results and `matchedRems`, direct parent first |

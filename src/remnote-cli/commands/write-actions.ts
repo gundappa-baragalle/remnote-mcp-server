@@ -348,8 +348,11 @@ export function registerDeleteNoteCommand(program: Command): void {
           remId,
           dryRun: !opts.apply,
         };
-        if (opts.expectedTitle) payload.expectedTitle = opts.expectedTitle;
+        if (opts.expectedTitle !== undefined) payload.expectedTitle = opts.expectedTitle;
         if (opts.expectedDescendantCount !== undefined) {
+          if (!/^\d+$/.test(String(opts.expectedDescendantCount))) {
+            throw new Error('--expected-descendant-count must be a non-negative integer.');
+          }
           const count = Number.parseInt(opts.expectedDescendantCount, 10);
           if (!Number.isInteger(count) || count < 0) {
             throw new Error('--expected-descendant-count must be a non-negative integer.');

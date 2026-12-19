@@ -63,7 +63,17 @@ export class McpServerClient {
     }
 
     await this.connect();
-    const result = await this.client!.callTool({ name: toolName, arguments: payload });
+    const explicitTimeoutMs =
+      typeof payload.timeoutMs === 'number' && Number.isFinite(payload.timeoutMs)
+        ? payload.timeoutMs
+        : 0;
+    // Keep the MCP SDK client timeout above the server's default 60s write
+    // timeout (and any explicit caller timeoutMs) so server-side timeout
+    // errors — including unknown-outcome write guidance — surface intact.
+    const clientTimeoutMs = Math.max(70_000, explicitTimeoutMs + 10_000);
+    const result = await this.client!.callTool({ name: toolName, arguments: payload }, undefined, {
+      timeout: clientTimeoutMs,
+    });
 
     if (result.isError) {
       throw new Error(this.extractText(result));

@@ -164,13 +164,13 @@ child lines under a card become card hints; paste mode does not interpret those 
 - Increase `--depth`, `--child-limit`, or `--max-content-length` only when the user actually needs more hierarchy or
   rendered content.
 
-### `--include-content` modes
+### `--content-mode` modes
 
-- `--include-content markdown`:
+- `--content-mode markdown`:
   - Returns readable rendered child content.
   - Best for summarization/presentation.
   - Markdown content does not provide child IDs required for further navigation.
-- `--include-content structured`:
+- `--content-mode structured`:
   - Returns hierarchical `contentStructured` data including child rem IDs.
   - Best for navigation and deterministic ID-first traversal.
 

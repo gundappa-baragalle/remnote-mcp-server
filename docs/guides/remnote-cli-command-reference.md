@@ -16,7 +16,8 @@ remnote-mcp-server
 
 Bridge actions (`create`, `search`, `search-by-tag`, `read`, `get-media`, `list-children`, `move-note`, `delete-note`,
 `set-rem-features`, `create-table`, `create-table-row`, `manage-portal`, `create-link-rem`, `query-cards`,
-`set-rich-text`, `set-image-size`, `set-font-size`, `add-source`, `update`, `set-document-status`, `insert-children`,
+`set-rich-text`, `set-image-size`, `set-font-size`, `add-source`, `plan-preview`, `plan-reorder`, `plan-apply`,
+`plan-verify`, `plan-undo`, `update`, `set-document-status`, `insert-children`,
 `replace-children`, `update-tags`, `set-property`, `journal`, `read-table`, `status`) also require RemNote with the
 RemNote Automation Bridge plugin connected to that MCP server.
 
@@ -185,7 +186,7 @@ Options and output/content controls are identical to `search`
 `--max-content-length`).
 Use `--result-mode tagged` to return directly tagged Rems instead of the default ancestor-context results.
 Use `--cursor <cursor>` to continue a previous search-by-tag page. Use `--timeout-ms <ms>` to extend the bridge wait
-timeout for a slow tag call (max 60000 ms); this does not cancel plugin-side work.
+timeout for a slow tag call (max 180000 ms); this does not cancel plugin-side work.
 
 `--tag-id` is the exact Rem ID of the tag Rem. Tag names, `#name` inputs, and aliases are not accepted; exact IDs avoid
 ambiguity from duplicate names, renamed tags, and aliases.
@@ -295,6 +296,11 @@ remnote-cli update <rem-id> [options]
 | `--remove-aliases <text...>` | none    | Remove aliases by exact whitespace-normalized, case-sensitive match |
 | `--highlight <color>`        | none    | Highlight color palette ID applied to the Rem text (e.g. `3`)         |
 | `--clear-highlight`          | false   | Remove highlighting from the Rem text                                 |
+| `--merge-from-rem-id <id>`   | none    | Merge this source Rem into the target Rem                             |
+| `--rich-text-json <json>`    | none    | Front rich-text token array as JSON (cannot combine with `--title`)   |
+| `--rich-text-file <path>`    | none    | Read front rich-text tokens JSON from a UTF-8 file (`-` for stdin)    |
+| `--rich-text-back-json <json>` | none  | Back rich-text token array as JSON                                    |
+| `--rich-text-back-file <path>` | none  | Read back rich-text tokens JSON from a UTF-8 file (`-` for stdin)     |
 | `--front-card-hint <text>`   | none    | Set the hint shown when practicing the front card                      |
 | `--clear-front-card-hint`    | false   | Clear the front card hint                                             |
 | `--back-card-hint <text>`    | none    | Set the hint shown when practicing the back card                       |
@@ -736,6 +742,8 @@ Behavior rules:
 - JSON output includes bridge write-policy flags when available:
   - `acceptWriteOperations`
   - `acceptReplaceOperation`
+  - `acceptDeleteOperation`
+  - `powerupRemIds`
 - In text mode, output includes:
   - bridge connection status
   - plugin version when provided
