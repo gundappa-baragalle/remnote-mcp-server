@@ -1265,4 +1265,78 @@ describe('command bridge action mapping', () => {
     });
     executeSpy.mockRestore();
   });
+
+  it('preserves \\n escapes inside inline JSON flags for set-rich-text, update, and create-table-row', async () => {
+    const richSpy = await runCommand([
+      'set-rich-text',
+      'rem1',
+      '--rich-text-json',
+      '["Line 1\\nLine 2",{"i":"m","text":"bold","b":true}]',
+    ]);
+    expect(richSpy).toHaveBeenCalledWith('set_rich_text', {
+      remId: 'rem1',
+      richText: ['Line 1\nLine 2', { i: 'm', text: 'bold', b: true }],
+    });
+    richSpy.mockRestore();
+
+    const updateSpy = await runCommand([
+      'update',
+      'rem1',
+      '--rich-text-json',
+      '[{"type":"text","value":"a\\nb"}]',
+      '--rich-text-back-json',
+      '[{"type":"text","value":"c\\nd"}]',
+    ]);
+    expect(updateSpy).toHaveBeenCalledWith('update_note', {
+      remId: 'rem1',
+      richText: [{ type: 'text', value: 'a\nb' }],
+      richTextBack: [{ type: 'text', value: 'c\nd' }],
+    });
+    updateSpy.mockRestore();
+
+    const rowSpy = await runCommand([
+      'create-table-row',
+      'tbl1',
+      '--title',
+      'Row',
+      '--values-json',
+      '{"p1":{"kind":"text","text":"line1\\nline2"}}',
+    ]);
+    expect(rowSpy).toHaveBeenCalledWith('create_table_row', {
+      tableRemId: 'tbl1',
+      title: 'Row',
+      values: { p1: { kind: 'text', text: 'line1\nline2' } },
+    });
+    rowSpy.mockRestore();
+  });
+
+  it('forwards empty --expected-title on delete-note', async () => {
+    const executeSpy = await runCommand(['delete-note', 'rem1', '--expected-title', '']);
+    expect(executeSpy).toHaveBeenCalledWith('delete_note', {
+      remId: 'rem1',
+      dryRun: true,
+      expectedTitle: '',
+    });
+    executeSpy.mockRestore();
+  });
+
+  it('rejects non-numeric trailing characters in --expected-descendant-count', async () => {
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation((code) => {
+      throw new Error(`process.exit:${String(code)}`);
+    });
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const program = createProgram('0.0.0');
+    try {
+      await expect(
+        program.parseAsync(
+          ['delete-note', 'rem1', '--apply', '--expected-descendant-count', '2abc'],
+          { from: 'user' }
+        )
+      ).rejects.toThrow('process.exit:1');
+      expect(errorSpy).toHaveBeenCalled();
+    } finally {
+      exitSpy.mockRestore();
+      errorSpy.mockRestore();
+    }
+  });
 });

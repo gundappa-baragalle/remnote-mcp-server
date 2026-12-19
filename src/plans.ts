@@ -465,13 +465,14 @@ export function createPlanService(
     for (let page = 0; page < 50; page++) {
       const response = (await call(
         'query_cards',
-        {
-          rootRemId: parentRemId,
-          scope: 'children',
-          fields: STAMP_QUERY_FIELDS,
-          limit: PAGE_LIMIT,
-          ...(queryCursor ? { cursor: queryCursor } : {}),
-        },
+        queryCursor
+          ? { cursor: queryCursor, limit: PAGE_LIMIT }
+          : {
+              rootRemId: parentRemId,
+              scope: 'children',
+              fields: STAMP_QUERY_FIELDS,
+              limit: PAGE_LIMIT,
+            },
         timeoutMs
       )) as { results?: Array<{ remId: string }>; hasMore?: boolean; nextCursor?: string };
       for (const row of response.results ?? []) {
@@ -1048,7 +1049,7 @@ export function createPlanService(
       throw new Error('Nothing has been applied.');
     }
     const current = verifyCurrent(plan, await captureCurrent(plan, timeoutMs));
-    if (current.state === 'original') {
+    if (current.state === 'original' && current.intact) {
       if (plan.phase !== 'restored') {
         plan.phase = 'restored';
         plan.history.push({
@@ -1124,7 +1125,7 @@ export function createPlanService(
       throw new Error('Nothing has been applied.');
     }
     const current = verifyCurrent(plan, await captureCurrent(plan, timeoutMs));
-    if (current.state === 'original') {
+    if (current.state === 'original' && current.intact) {
       if (plan.phase !== 'restored') {
         plan.phase = 'restored';
         plan.history.push({

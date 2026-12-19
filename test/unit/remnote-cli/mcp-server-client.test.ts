@@ -63,11 +63,34 @@ describe('McpServerClient', () => {
     const result = await client.execute('create_note', { title: 'Test' });
 
     expect(mocks.transportUrl).toBe('http://127.0.0.1:3001/mcp');
-    expect(mocks.callTool).toHaveBeenCalledWith({
-      name: 'remnote_create_note',
-      arguments: { title: 'Test' },
-    });
+    expect(mocks.callTool).toHaveBeenCalledWith(
+      {
+        name: 'remnote_create_note',
+        arguments: { title: 'Test' },
+      },
+      undefined,
+      { timeout: 70000 }
+    );
     expect(result).toEqual({ remId: 'abc123' });
+  });
+
+  it('sets MCP client request timeout above explicit timeoutMs so server timeout errors surface', async () => {
+    mocks.callTool.mockResolvedValue({
+      structuredContent: { results: [] },
+      content: [{ type: 'text', text: '{"results":[]}' }],
+    });
+
+    const client = new McpServerClient('http://127.0.0.1:3001');
+    await client.execute('search_by_tag', { tagRemId: 't1', timeoutMs: 120000 });
+
+    expect(mocks.callTool).toHaveBeenCalledWith(
+      {
+        name: 'remnote_search_by_tag',
+        arguments: { tagRemId: 't1', timeoutMs: 120000 },
+      },
+      undefined,
+      { timeout: 130000 }
+    );
   });
 
   it.each([
@@ -87,10 +110,14 @@ describe('McpServerClient', () => {
     const client = new McpServerClient('http://127.0.0.1:3001');
     await client.execute(action, payload);
 
-    expect(mocks.callTool).toHaveBeenCalledWith({
-      name: toolName,
-      arguments: payload,
-    });
+    expect(mocks.callTool).toHaveBeenCalledWith(
+      {
+        name: toolName,
+        arguments: payload,
+      },
+      undefined,
+      { timeout: 70000 }
+    );
   });
 
   it('maps every bridge action used by CLI commands to an MCP tool', async () => {

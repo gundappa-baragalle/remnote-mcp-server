@@ -96,6 +96,19 @@ with "quotes" and \`ticks\``;
     expect(resolved).toBe('- line 1\n- line 2');
   });
 
+  it('preserves literal \\n escape sequences when preserveEscapes is true (JSON inputs)', async () => {
+    const inlineText = '["Line 1\\nLine 2"]';
+    const resolved = await resolveOptionalInlineOrFileContent({
+      inlineText,
+      filePath: undefined,
+      inlineFlag: '--rich-text-json',
+      fileFlag: '--rich-text-file',
+      preserveEscapes: true,
+    });
+    expect(resolved).toBe('["Line 1\\nLine 2"]');
+    expect(JSON.parse(resolved!)).toEqual(['Line 1\nLine 2']);
+  });
+
   it('accepts positional journal content for backward compatibility', async () => {
     await expect(
       resolveJournalContent({

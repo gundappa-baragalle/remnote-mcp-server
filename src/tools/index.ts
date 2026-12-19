@@ -491,7 +491,7 @@ export const SEARCH_BY_TAG_TOOL = {
       timeoutMs: {
         type: 'number',
         description:
-          'Per-call bridge wait timeout in milliseconds (1-60000, default: 15000). Does not cancel plugin-side work.',
+          'Per-call bridge wait timeout in milliseconds (1-180000, default: 30000). Does not cancel plugin-side work.',
       },
     },
     required: ['tagRemId'],
@@ -1596,6 +1596,15 @@ export const PLAYBOOK_TOOL = {
               childLimit: { type: 'number' },
             },
           },
+          branchTraversal: {
+            type: 'object',
+            properties: {
+              contentMode: { type: 'string' },
+              view: { type: 'string' },
+              depth: { type: 'number' },
+              childLimit: { type: 'number' },
+            },
+          },
         },
       },
       contentModes: {
@@ -1604,6 +1613,14 @@ export const PLAYBOOK_TOOL = {
           structured: { type: 'string' },
           markdown: { type: 'string' },
           none: { type: 'string' },
+        },
+      },
+      outputViews: {
+        type: 'object',
+        properties: {
+          compact: { type: 'string' },
+          standard: { type: 'string' },
+          full: { type: 'string' },
         },
       },
       writePolicy: {

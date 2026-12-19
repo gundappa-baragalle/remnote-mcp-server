@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.2] - 2026-12-20
+
+### Fixed
+
+- Fix `remnote_plan_*` `captureParentState` pagination on `query_cards`: follow-up cursor pages now send only
+  `{ cursor, limit }`, avoiding rejection when a parent has more than 150 children or exceeds the 28,000-character
+  `query_cards` soft cap.
+- Fix `remnote_plan_undo` for both move and reorder plans so an `original`-order state with changed
+  content/marks/learning stamps (`intact: false`) is refused instead of transitioning to `restored`.
+- Classify all bridge read/write actions in `websocket-server.ts` (`create_table`, `create_table_row`,
+  `create_link_rem`, `set_rich_text`, `set_image_size`, `set_font_size`, `add_source`, `query_cards`,
+  `get_property_values`, plus payload-aware `manage_portal`) so they get 60 s write / 30 s read defaults and
+  unknown-outcome timeout guidance on writes instead of the legacy 15 s timeout.
+- Preserve JSON escape sequences (such as `\n`) in inline CLI JSON flags (`set-rich-text --rich-text-json`,
+  `update --rich-text-json`/`--rich-text-back-json`, and `create-table-row --values-json`) instead of un-escaping
+  `\n` into raw control characters before `JSON.parse()`.
+- Raise the CLI `McpServerClient` MCP SDK request timeout above the server's 60 s default write timeout (and any
+  explicit `timeoutMs + 10000`) so server-side timeout errors and unknown-outcome guidance surface intact and
+  `--timeout-ms` values above 60 s are not cut off early.
+- Forward empty `--expected-title ""` on `remnote-cli delete-note`, reject non-numeric trailing characters in
+  `--expected-descendant-count` and `query-cards --limit`, pass `subprogram` to `checkPayloadForFlags` in `journal`,
+  and update `SEARCH_BY_TAG_TOOL` / `search-by-tag --timeout-ms` help text from 60000 ms (default 15000 ms) to
+  180000 ms (default 30000 ms).
+- Align `PLAYBOOK_TOOL.outputSchema` (`outputViews`, `navigationPresets.branchTraversal`), fix `--include-content` ->
+  `--content-mode` in `skills/remnote/SKILL.md`, and align `docs/guides/tools-reference.md` and
+  `docs/guides/remnote-cli-command-reference.md` with the current contract.
+
 ## [0.22.1] - 2026-12-19
 
 ### Fixed
@@ -20,7 +47,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Native multiple-choice support: `remnote_status.powerupRemIds` now includes `mc` (Multiple Choice), and
   `remnote_set_rem_features` gains `multipleChoice` (apply/remove the `mc` powerup on a question Rem),
   `isCardItem` (mark/unmark an option Rem as a card item), and `multipleChoiceCorrectAnswer` (attempted via SDK
-  setter when available; otherwise the result returns `multipleChoiceCorrectNote` — RemNote treats the second option
+  setter when available; otherwise the result returns `multipleChoiceCorrectNote` — RemNote treats the first option
   as correct by default and shuffles options in practice, so place the correct option first or mark it in RemNote).
   Full-view `features` readback includes `multipleChoice` and `isCardItem`. CLI `set-rem-features` gains
   `--multiple-choice`/`--no-multiple-choice`, `--card-item`/`--no-card-item`, and

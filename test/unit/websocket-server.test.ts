@@ -1088,4 +1088,34 @@ describe('WebSocketServer - Authentication and heartbeat', () => {
       await server.stop();
     }
   });
+
+  it('classifies all bridge read/write actions with the correct default timeout and unknown-outcome guidance', async () => {
+    const writeActions = [
+      'create_table',
+      'create_table_row',
+      'create_link_rem',
+      'set_rich_text',
+      'set_image_size',
+      'set_font_size',
+      'add_source',
+    ];
+    for (const action of writeActions) {
+      expect(resolveRequestTimeout(action)).toBe(WRITE_REQUEST_TIMEOUT_MS);
+    }
+    expect(resolveRequestTimeout('manage_portal', undefined, { operation: 'create' })).toBe(
+      WRITE_REQUEST_TIMEOUT_MS
+    );
+    expect(resolveRequestTimeout('manage_portal', undefined, { operation: 'add' })).toBe(
+      WRITE_REQUEST_TIMEOUT_MS
+    );
+    expect(resolveRequestTimeout('manage_portal', undefined, { operation: 'remove' })).toBe(
+      WRITE_REQUEST_TIMEOUT_MS
+    );
+    expect(resolveRequestTimeout('manage_portal', undefined, { operation: 'read' })).toBe(
+      READ_REQUEST_TIMEOUT_MS
+    );
+    expect(resolveRequestTimeout('query_cards')).toBe(READ_REQUEST_TIMEOUT_MS);
+    expect(resolveRequestTimeout('get_property_values')).toBe(READ_REQUEST_TIMEOUT_MS);
+    expect(resolveRequestTimeout('get_status')).toBe(REQUEST_TIMEOUT_MS);
+  });
 });

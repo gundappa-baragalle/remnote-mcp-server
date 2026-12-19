@@ -679,5 +679,71 @@ describe('Plan service', () => {
       ).rejects.toThrow('Reorder would not change the order.');
       expect(bridge.moveCalls).toHaveLength(0);
     });
+
+    it('passes only cursor and limit on follow-up query_cards pages when capturing parent state', async () => {
+      const seenQueryPayloads: Array<Record<string, unknown>> = [];
+      const pagedCall: PlanBridgeCall = async (action, payload) => {
+        if (action === 'query_cards') {
+          seenQueryPayloads.push(payload);
+          if (!payload.cursor) {
+            return {
+              results: [{ remId: 'r1', cards: [], history: [], marks: {}, tags: [] }],
+              hasMore: true,
+              nextCursor: 'query_cards:v1:snap:1',
+              scanned: 3,
+              totalResults: 3,
+            };
+          }
+          if (Object.keys(payload).some((key) => key !== 'cursor' && key !== 'limit')) {
+            throw new Error('When cursor is provided, pass only cursor and optional limit');
+          }
+          return {
+            results: [
+              { remId: 'r2', cards: [], history: [], marks: {}, tags: [] },
+              { remId: 'r3', cards: [], history: [], marks: {}, tags: [] },
+            ],
+            hasMore: false,
+            scanned: 3,
+            totalResults: 3,
+          };
+        }
+        return bridge.call(action, payload);
+      };
+
+      const service = createPlanService(pagedCall, { plansDir });
+      const preview = await service.preview({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        order: ['r3', 'r2', 'r1'],
+      });
+      expect(preview.action).toBe('reorder');
+      expect(seenQueryPayloads).toHaveLength(2);
+      expect(seenQueryPayloads[1]).toEqual({
+        cursor: 'query_cards:v1:snap:1',
+        limit: 150,
+      });
+    });
+
+    it('refuses undo when state is original in order but content/marks/learning changed', async () => {
+      const service = createPlanService(bridge.call, { plansDir });
+      const movePreview = await service.preview({
+        remId: 'r1',
+        newParentRemId: 'parentB',
+        position: 'last',
+      });
+      await service.apply(movePreview.planId);
+      // Manually put r1 back in original order AND mutate content.
+      bridge.parents.set('parentA', ['r1', 'r2', 'r3']);
+      bridge.parents.set('parentB', ['x1', 'x2']);
+      bridge.content.set('r1', 'mutated');
+
+      await expect(service.undo(movePreview.planId)).rejects.toThrow(
+        'Unexpected changes. No automatic restore. Inspect with remnote_plan_verify.'
+      );
+      const receipt = JSON.parse(
+        await readFile(join(plansDir, `${movePreview.planId}.json`), 'utf8')
+      );
+      expect(receipt.phase).toBe('applied');
+    });
   });
 });

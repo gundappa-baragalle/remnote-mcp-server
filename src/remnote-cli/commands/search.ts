@@ -157,7 +157,7 @@ export function registerSearchByTagCommand(program: Command): void {
         'Result mode: "context" returns ancestor context targets, "tagged" returns direct tagged Rems'
       )
       .option('--cursor <cursor>', 'Opaque cursor returned by a previous search-by-tag page')
-      .option('--timeout-ms <ms>', 'Per-call bridge wait timeout in milliseconds (max: 60000)')
+      .option('--timeout-ms <ms>', 'Per-call bridge wait timeout in milliseconds (max: 180000)')
   ).action(async (opts) => {
     const globalOpts = program.opts();
     const format: OutputFormat = globalOpts.text ? 'text' : 'json';

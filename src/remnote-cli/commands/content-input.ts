@@ -53,6 +53,7 @@ interface OptionalContentArgs {
   inlineFlag: string;
   fileFlag: string;
   stdin?: Readable;
+  preserveEscapes?: boolean;
 }
 
 export async function resolveOptionalInlineOrFileContent({
@@ -61,12 +62,17 @@ export async function resolveOptionalInlineOrFileContent({
   inlineFlag,
   fileFlag,
   stdin,
+  preserveEscapes = false,
 }: OptionalContentArgs): Promise<string | undefined> {
   if (inlineText !== undefined && filePath !== undefined) {
     throw new Error(`Cannot use ${inlineFlag} and ${fileFlag} together`);
   }
   if (filePath !== undefined) {
     return readContentFileOrStdin(filePath, stdin);
+  }
+
+  if (preserveEscapes) {
+    return inlineText;
   }
 
   // convert literal \n strings into actual newline characters

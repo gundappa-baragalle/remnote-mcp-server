@@ -491,6 +491,14 @@ describe('Tool Definitions', () => {
     expect(PLAYBOOK_TOOL.inputSchema.required || []).toHaveLength(0);
   });
 
+  it('should advertise outputViews and branchTraversal in PLAYBOOK_TOOL outputSchema', () => {
+    const props = PLAYBOOK_TOOL.outputSchema.properties as Record<string, unknown>;
+    const navProps = (props.navigationPresets as { properties?: Record<string, unknown> })
+      ?.properties;
+    expect(props).toHaveProperty('outputViews');
+    expect(navProps).toHaveProperty('branchTraversal');
+  });
+
   it('should have correct name for READ_TABLE_TOOL', () => {
     expect(READ_TABLE_TOOL.name).toBe('remnote_read_table');
   });
