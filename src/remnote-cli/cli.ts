@@ -37,6 +37,7 @@ import {
 import {
   registerPlanApplyCommand,
   registerPlanPreviewCommand,
+  registerPlanReorderCommand,
   registerPlanUndoCommand,
   registerPlanVerifyCommand,
 } from './commands/plan-actions.js';
@@ -85,6 +86,7 @@ export function createProgram(version: string): Command {
   registerSetFontSizeCommand(program);
   registerAddSourceCommand(program);
   registerPlanPreviewCommand(program);
+  registerPlanReorderCommand(program);
   registerPlanApplyCommand(program);
   registerPlanVerifyCommand(program);
   registerPlanUndoCommand(program);

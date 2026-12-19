@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.0] - 2026-12-19
+
+### Added
+
+- Extend `remnote_plan_preview` with sibling reorder plans (`action: "reorder"`, `parentRemId`): explicit target
+  `order`, stable sorts by `title`, `extraCardDetail` (asc moves Extra Card Detail Rems last), or `property`
+  (`propertyRemId`; numeric/text aware, missing values last, ties keep existing order), and optional `subsetRemIds` to
+  reorder/sort selected children in their existing slots. Preview returns computed same-parent `moves`; previews reject
+  no-op reorders and never write. `apply`/`undo` execute computed move sequences with before/after verification and
+  stale/diverged/content-change guards; `verify` reports `completed`/`total` step progress. New CLI command
+  `remnote-cli plan-reorder` (32 CLI commands total).
+- Extend `remnote_update_note` (and `remnote-cli update`) with direct card-hint editing: `frontCardHint` and
+  `backCardHint` (set, or `null`/empty to clear; CLI `--front-card-hint`/`--back-card-hint` and
+  `--clear-front-card-hint`/`--clear-back-card-hint`). Hint edits compose with title/rich text/highlight updates and
+  echo current `frontCardHint`/`backCardHint` when hints were supplied.
+- `remnote_create_table` now validates and normalizes requested column types (aliases accepted), rejects unknown type
+  names before creating anything, applies types when the SDK exposes a property-type setter with readback
+  verification, and reports `typeApplied: false` plus an explanatory `typeNote` when unsupported (SDK 0.0.46 exposes
+  only `getPropertyType()`). New bridge action `get_property_values` backs property sorting.
+
+### Changed
+
+- Update `remnote_get_playbook` (1.13.0) with reorder-plan, direct card-hint, and column-type guidance; update tool/CLI
+  references, AGENTS contract maps, and the `remnote` skill.
+
 ## [0.20.0] - 2026-12-19
 
 ### Added

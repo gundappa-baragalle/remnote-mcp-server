@@ -1080,6 +1080,35 @@ describe('Tool Handlers - update_note', () => {
     });
   });
 
+  it('should forward direct card hint updates and clears to the bridge', async () => {
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_update_note',
+        arguments: {
+          remId: 'rem-456',
+          frontCardHint: 'Front clue',
+          backCardHint: 'Back clue',
+        },
+      },
+    });
+    expect(mockWsServer.sendRequest).toHaveBeenLastCalledWith('update_note', {
+      remId: 'rem-456',
+      frontCardHint: 'Front clue',
+      backCardHint: 'Back clue',
+    });
+
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_update_note',
+        arguments: { remId: 'rem-456', frontCardHint: null },
+      },
+    });
+    expect(mockWsServer.sendRequest).toHaveBeenLastCalledWith('update_note', {
+      remId: 'rem-456',
+      frontCardHint: null,
+    });
+  });
+
   it('should reject old mixed update fields', async () => {
     const result = (await mockServer.callHandler(CallToolRequestSchema, {
       params: {
@@ -1528,7 +1557,7 @@ describe('Tool Handlers - get_playbook', () => {
       params: { name: 'remnote_get_playbook', arguments: {} },
     })) as ToolSuccessResult;
 
-    expect(result.structuredContent?.playbookVersion).toBe('1.12.0');
+    expect(result.structuredContent?.playbookVersion).toBe('1.13.0');
     expect(Array.isArray(result.structuredContent?.decisionTree)).toBe(true);
     expect((result.structuredContent?.decisionTree as unknown[])?.length).toBeGreaterThan(0);
     expect(result.structuredContent?.decisionTree).toContain(
@@ -1577,12 +1606,22 @@ describe('Tool Handlers - get_playbook', () => {
       guidance: expect.arrayContaining([
         'remnote_delete_note requires acceptDeleteOperation=true and permanently deletes the Rem and all descendants with no undo; dryRun defaults to true and real deletion of a Rem with descendants requires expectedDescendantCount from the preview.',
         'All production tag writes use exact tag Rem IDs: create_note.tagRemIds, append_journal.tagRemIds, and update_tags add/remove arrays.',
-        'remnote_update_note is metadata-only for title and alias changes; use insert_children, replace_children, and update_tags for structural or tag writes.',
+        'remnote_update_note edits metadata, rich text, and card hints only; use insert_children, replace_children, and update_tags for structural or tag writes.',
         'Markdown-capable write fields support [[id:<remId>]] to create real inline references to existing Rems without name lookup.',
         'remnote_set_property writes exact-ID tag/table property values and requires acceptWriteOperations=true.',
         'remnote_set_document_status changes only document status; it preserves concept/card status and defaults to dryRun=true.',
       ]),
     });
+    expect(
+      (result.structuredContent?.writePolicy as { guidance: string[] })?.guidance.some((line) =>
+        line.includes('reorder')
+      )
+    ).toBe(true);
+    expect(
+      (result.structuredContent?.decisionTree as string[])?.some((line) =>
+        line.includes('frontCardHint')
+      )
+    ).toBe(true);
   });
 
   it('should include currentStatus snapshot', async () => {
@@ -2100,7 +2139,16 @@ describe('Tool Handlers - plan journal', () => {
             parents.get(oldParent!)!.filter((id) => id !== remId)
           );
           const base = [...parents.get(newParent)!];
-          const index = payload.position === 'first' ? 0 : base.length;
+          let index: number;
+          if (payload.position === 'first') {
+            index = 0;
+          } else if (payload.position === 'before' || payload.position === 'after') {
+            const siblingIndex = base.indexOf(String(payload.siblingRemId));
+            if (siblingIndex < 0) throw new Error('Sibling note not found');
+            index = payload.position === 'before' ? siblingIndex : siblingIndex + 1;
+          } else {
+            index = base.length;
+          }
           base.splice(index, 0, remId);
           parents.set(newParent, base);
           return { dryRun: false, remId, title: titles[remId], newParentRemId: newParent };
@@ -2143,6 +2191,45 @@ describe('Tool Handlers - plan journal', () => {
       });
       expect(parents.get('parentA')).toEqual(['a1', 'a2']);
       expect(parents.get('parentB')).toEqual(['b1']);
+
+      const reorderPreview = await call('remnote_plan_preview', {
+        action: 'reorder',
+        parentRemId: 'parentA',
+        order: ['a2', 'a1'],
+      });
+      expect(reorderPreview.isError).toBeUndefined();
+      expect(reorderPreview.structuredContent).toMatchObject({
+        action: 'reorder',
+        parentRemId: 'parentA',
+        beforeOrders: [{ parentRemId: 'parentA', order: ['a1', 'a2'] }],
+        afterOrders: [{ parentRemId: 'parentA', order: ['a2', 'a1'] }],
+        moves: [{ remId: 'a2', newParentRemId: 'parentA', position: 'before', siblingRemId: 'a1' }],
+      });
+      const reorderId = reorderPreview.structuredContent?.planId as string;
+      expect(reorderId).toBeTruthy();
+      expect(
+        (await call('remnote_plan_verify', { planId: reorderId })).structuredContent
+      ).toMatchObject({ state: 'original', intact: true, completed: 0, total: 1 });
+      expect(
+        (await call('remnote_plan_apply', { planId: reorderId })).structuredContent
+      ).toMatchObject({ phase: 'applied', state: 'applied', intact: true, completed: 1, total: 1 });
+      expect(parents.get('parentA')).toEqual(['a2', 'a1']);
+      expect(
+        (await call('remnote_plan_undo', { planId: reorderId })).structuredContent
+      ).toMatchObject({ phase: 'restored', state: 'original', intact: true });
+      expect(parents.get('parentA')).toEqual(['a1', 'a2']);
+
+      const sortedPreview = await call('remnote_plan_preview', {
+        action: 'reorder',
+        parentRemId: 'parentA',
+        sort: { by: 'title', direction: 'desc' },
+      });
+      expect(sortedPreview.isError).toBeUndefined();
+      expect(sortedPreview.structuredContent).toMatchObject({
+        action: 'reorder',
+        sort: { by: 'title', direction: 'desc' },
+        afterOrders: [{ parentRemId: 'parentA', order: ['a2', 'a1'] }],
+      });
     } finally {
       if (previous === undefined) delete process.env.REMNOTE_PLANS_DIR;
       else process.env.REMNOTE_PLANS_DIR = previous;

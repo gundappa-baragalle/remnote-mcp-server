@@ -76,6 +76,93 @@ export function registerPlanPreviewCommand(program: Command): void {
     });
 }
 
+function parseIdListOption(value: string, flag: string): string[] {
+  const ids = value
+    .split(/[\s,]+/)
+    .map((id) => id.trim())
+    .filter(Boolean);
+  if (ids.length === 0) {
+    throw new Error(`${flag} must contain at least one Rem ID.`);
+  }
+  return ids;
+}
+
+export function registerPlanReorderCommand(program: Command): void {
+  const subprogram = program.command('plan-reorder <parent-id>');
+  const validate = (val: string) => validateNotFlag(val, subprogram);
+
+  subprogram
+    .description(
+      'Preview a reversible sibling reorder/sort and save a local plan receipt (no RemNote writes)'
+    )
+    .option(
+      '--order <ids>',
+      'Explicit target order for selected children (comma-separated)',
+      validate
+    )
+    .option('--sort-by <key>', 'Sort key: title, extraCardDetail, or property', validate)
+    .option('--direction <direction>', 'Sort direction: asc or desc (default: asc)', validate)
+    .option('--property-rem-id <id>', 'Property Rem ID required for --sort-by property', validate)
+    .option(
+      '--subset-ids <ids>',
+      'Subset of direct children to reorder/sort in their existing slots (comma-separated)',
+      validate
+    )
+    .action(async (parentId: string, opts) => {
+      try {
+        const hasOrder = opts.order !== undefined;
+        const hasSort = opts.sortBy !== undefined;
+        if (hasOrder === hasSort) {
+          throw new Error('Provide exactly one of --order or --sort-by for plan-reorder.');
+        }
+        if (hasOrder && (opts.direction !== undefined || opts.propertyRemId !== undefined)) {
+          throw new Error(
+            '--direction and --property-rem-id are only valid with --sort-by for plan-reorder.'
+          );
+        }
+        if (hasSort && opts.sortBy === 'property' && !opts.propertyRemId) {
+          throw new Error('--property-rem-id is required when --sort-by is property.');
+        }
+        if (hasSort && opts.sortBy !== 'property' && opts.propertyRemId !== undefined) {
+          throw new Error('--property-rem-id is only valid when --sort-by is property.');
+        }
+        const payload: Record<string, unknown> = {
+          action: 'reorder',
+          parentRemId: parentId,
+        };
+        if (opts.order !== undefined) {
+          payload.order = parseIdListOption(opts.order, '--order');
+        } else {
+          const sort: Record<string, unknown> = { by: opts.sortBy };
+          if (opts.direction !== undefined) sort.direction = opts.direction;
+          if (opts.propertyRemId !== undefined) sort.propertyRemId = opts.propertyRemId;
+          payload.sort = sort;
+        }
+        if (opts.subsetIds !== undefined) {
+          payload.subsetRemIds = parseIdListOption(opts.subsetIds, '--subset-ids');
+        }
+        await runPlanAction(program, 'plan_preview', payload, (data) => {
+          const r = data as {
+            planId?: string;
+            parentRemId?: string;
+            beforeOrders?: Array<{ parentRemId: string; order: string[] }>;
+            afterOrders?: Array<{ parentRemId: string; order: string[] }>;
+            moves?: Array<{ remId: string; position: string; siblingRemId?: string }>;
+          };
+          const order = (groups?: Array<{ parentRemId: string; order: string[] }>) =>
+            (groups ?? []).map((g) => `${g.parentRemId}=[${g.order.join(', ')}]`).join(' ');
+          return `Plan ${r.planId ?? '?'}: reorder ${r.parentRemId ?? parentId}\nbefore: ${order(r.beforeOrders)}\nafter: ${order(r.afterOrders)}\nmoves: ${(r.moves ?? []).length}`;
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const globalOpts = program.opts();
+        const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+        console.error(formatError(message, format));
+        process.exit(EXIT.ERROR);
+      }
+    });
+}
+
 export function registerPlanApplyCommand(program: Command): void {
   const subprogram = program.command('plan-apply <plan-id>');
 

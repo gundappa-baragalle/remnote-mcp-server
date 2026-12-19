@@ -193,6 +193,10 @@ child lines under a card become card hints; paste mode does not interpret those 
 - Highlight or unhighlight a Rem without changing its content:
   - `remnote-cli update <rem-id> --highlight 3 --text`
   - `remnote-cli update <rem-id> --clear-highlight --text`
+- Set or clear flashcard hints directly:
+  - Front hint (shown when practicing the front card): `remnote-cli update <rem-id> --front-card-hint "Clue" --text`
+  - Back hint (shown when practicing the back card): `remnote-cli update <rem-id> --back-card-hint "Clue" --text`
+  - Clear: `--clear-front-card-hint` / `--clear-back-card-hint` (do not combine set and clear for the same hint).
 - Set document status on an existing Rem (dry-run first):
   - `remnote-cli set-document-status <rem-id> --document --text`
   - Apply after preview:
@@ -217,6 +221,8 @@ child lines under a card become card hints; paste mode does not interpret those 
     `remnote-cli delete-note <rem-id> --apply --expected-title "<title>" --expected-descendant-count <n> --text`
 - Advanced Tables and portals:
   - Create table: `remnote-cli create-table "Projects" --column Status:text --column Score:number --text`
+    (column types are applied only if the SDK exposes a setter; otherwise `typeApplied=false` with `typeNote` — set
+    non-text types in RemNote's table UI)
   - Add row: `remnote-cli create-table-row <table-rem-id> --title "Row One" --values-json '{"<property-rem-id>":{"kind":"text","text":"Active"}}' --text`
   - Portal: `remnote-cli manage-portal --operation create --title "Reading" --text` (then `--operation add --portal-id <id> --rem-id <id>`, or `--operation read --portal-id <id>`)
   - External link Rem: `remnote-cli create-link-rem https://example.com --title "Example" --text`
@@ -225,8 +231,12 @@ child lines under a card become card hints; paste mode does not interpret those 
   - Image size: `remnote-cli set-image-size <rem-id> --width 300 --text` or `--scope descendants --widths 250,350`
   - Heading size: `remnote-cli set-font-size <rem-id> --size H2 --text` (`--size clear` to remove)
   - Add source: `remnote-cli add-source <rem-id> <source-rem-id> --text`
-- Reversible move plans (recommended for risky reorganizations):
-  - Preview: `remnote-cli plan-preview <rem-id> --new-parent-id <parent-rem-id> --position last --text`
+- Reversible move and reorder plans (recommended for risky reorganizations):
+  - Move preview: `remnote-cli plan-preview <rem-id> --new-parent-id <parent-rem-id> --position last --text`
+  - Reorder/sort preview: `remnote-cli plan-reorder <parent-rem-id> --order r3,r1,r2 --text`
+  - Sort by key: `remnote-cli plan-reorder <parent-rem-id> --sort-by title --direction desc --text`
+  - Sort by Extra Card Detail placement: `remnote-cli plan-reorder <parent-rem-id> --sort-by extraCardDetail --text` (asc puts Extra Card Detail Rems last)
+  - Sort rows by property: `remnote-cli plan-reorder <parent-rem-id> --sort-by property --property-rem-id <property-rem-id> --text`
   - Apply after approval: `remnote-cli plan-apply <plan-id> --text`
   - Verify state/integrity: `remnote-cli plan-verify <plan-id> --text`
   - Undo: `remnote-cli plan-undo <plan-id> --text`

@@ -295,9 +295,14 @@ remnote-cli update <rem-id> [options]
 | `--remove-aliases <text...>` | none    | Remove aliases by exact whitespace-normalized, case-sensitive match |
 | `--highlight <color>`        | none    | Highlight color palette ID applied to the Rem text (e.g. `3`)         |
 | `--clear-highlight`          | false   | Remove highlighting from the Rem text                                 |
+| `--front-card-hint <text>`   | none    | Set the hint shown when practicing the front card                      |
+| `--clear-front-card-hint`    | false   | Clear the front card hint                                             |
+| `--back-card-hint <text>`    | none    | Set the hint shown when practicing the back card                       |
+| `--clear-back-card-hint`     | false   | Clear the back card hint                                              |
 
 At least one update option is required. Alias additions/removals are idempotent, and the same normalized alias cannot
-be requested in both operations.
+be requested in both operations. Setting and clearing the same card hint together is rejected; `--front-card-hint` /
+`--back-card-hint` compose with title, highlight, and rich-text updates.
 
 Use the dedicated commands below for child content and tag writes.
 
@@ -426,8 +431,9 @@ remnote-cli set-rem-features <rem-id> --no-extra-card-detail --clear-code --clea
 
 ## create-table
 
-Create an Advanced Table: a tag Rem, the table Rem, and property columns. Requested column types are reported via
-`typeApplied` (RemNote assigns the actual property type).
+Create an Advanced Table: a tag Rem, the table Rem, and property columns. Requested column types are validated and
+applied only when the RemNote SDK exposes a property-type setter; on SDK 0.0.46 non-text columns report
+`typeApplied=false` with a `typeNote` (set non-text types in RemNote's table UI).
 
 ```bash
 remnote-cli create-table "Projects" --column Status:text --column Score:number --parent-id <parent-rem-id>
@@ -575,9 +581,31 @@ remnote-cli plan-preview <rem-id> --new-parent-id <parent-rem-id> --position aft
 | `--position <position>`   | `last`  | `first`, `last`, `before`, or `after`        |
 | `--sibling-rem-id <id>`   | none    | Required for `before` and `after`            |
 
+## plan-reorder
+
+Preview a reversible sibling reorder/sort and save a local plan receipt (no RemNote writes). Provide either
+`--order` or `--sort-by`; optional `--subset-ids` limits the reorder/sort to those children in their existing slots.
+
+```bash
+remnote-cli plan-reorder <parent-rem-id> --order r3,r1,r2 --text
+remnote-cli plan-reorder <parent-rem-id> --sort-by extraCardDetail --direction asc --text
+remnote-cli plan-reorder <parent-rem-id> --sort-by title --direction desc --subset-ids r1,r2,r3 --text
+remnote-cli plan-reorder <parent-rem-id> --sort-by property --property-rem-id <property-rem-id> --text
+```
+
+| Option                    | Default | Description                                                        |
+| ------------------------- | ------- | ------------------------------------------------------------------ |
+| `--order <ids>`           | none    | Explicit target order (comma-separated Rem IDs)                    |
+| `--sort-by <key>`         | none    | `title`, `extraCardDetail` (asc puts Extra Card Detail last), or `property` |
+| `--direction <direction>` | `asc`   | `asc` or `desc`                                                     |
+| `--property-rem-id <id>`  | none    | Required for `--sort-by property`                                   |
+| `--subset-ids <ids>`      | all     | Optional subset of direct children (comma-separated)                |
+
+Apply, verify, and undo the returned plan ID with `plan-apply`, `plan-verify`, and `plan-undo`.
+
 ## plan-apply
 
-Apply a saved plan by ID (rejects stale plans; verifies before and after).
+Apply a saved move or reorder plan by ID (rejects stale plans; verifies before and after).
 
 ```bash
 remnote-cli plan-apply <plan-id> --text
@@ -585,7 +613,8 @@ remnote-cli plan-apply <plan-id> --text
 
 ## plan-verify
 
-Verify a saved plan state (read-only): `original`, `partial`, `applied`, or `diverged`, plus stamp integrity problems.
+Verify a saved plan state (read-only): `original`, `partial`, `applied`, or `diverged`, plus stamp integrity problems
+and `completed`/`total` reorder move-step progress.
 
 ```bash
 remnote-cli plan-verify <plan-id> --text
@@ -593,7 +622,7 @@ remnote-cli plan-verify <plan-id> --text
 
 ## plan-undo
 
-Undo an applied plan by ID (restores original parent/position; refuses diverged or content-changed states).
+Undo an applied move or reorder plan by ID (restores original parent/order; refuses diverged or content-changed states).
 
 ```bash
 remnote-cli plan-undo <plan-id> --text

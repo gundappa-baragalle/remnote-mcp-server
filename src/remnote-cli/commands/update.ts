@@ -62,6 +62,14 @@ export function registerUpdateCommand(program: Command): void {
       'Read back rich text tokens JSON from a file ("-" stdin)',
       validate
     )
+    .option(
+      '--front-card-hint <text>',
+      'Set the hint shown when practicing the front card',
+      validate
+    )
+    .option('--clear-front-card-hint', 'Clear the front card hint')
+    .option('--back-card-hint <text>', 'Set the hint shown when practicing the back card', validate)
+    .option('--clear-back-card-hint', 'Clear the back card hint')
     .action(async (remId: string, opts) => {
       const globalOpts = program.opts();
       const format: OutputFormat = globalOpts.text ? 'text' : 'json';
@@ -70,6 +78,16 @@ export function registerUpdateCommand(program: Command): void {
       try {
         if (opts.highlight !== undefined && opts.clearHighlight) {
           throw new Error('Provide only one of --highlight or --clear-highlight for update.');
+        }
+        if (opts.frontCardHint !== undefined && opts.clearFrontCardHint) {
+          throw new Error(
+            'Provide only one of --front-card-hint or --clear-front-card-hint for update.'
+          );
+        }
+        if (opts.backCardHint !== undefined && opts.clearBackCardHint) {
+          throw new Error(
+            'Provide only one of --back-card-hint or --clear-back-card-hint for update.'
+          );
         }
 
         const richText = await resolveRichTextTokens(
@@ -95,10 +113,14 @@ export function registerUpdateCommand(program: Command): void {
           !opts.clearHighlight &&
           opts.mergeFromRemId === undefined &&
           richText === undefined &&
-          richTextBack === undefined
+          richTextBack === undefined &&
+          opts.frontCardHint === undefined &&
+          !opts.clearFrontCardHint &&
+          opts.backCardHint === undefined &&
+          !opts.clearBackCardHint
         ) {
           throw new Error(
-            'Provide --title, --add-aliases, --remove-aliases, --highlight/--clear-highlight, --merge-from-rem-id, or rich text options for update. Use insert-children, replace-children, or update-tags for other writes.'
+            'Provide --title, --add-aliases, --remove-aliases, --highlight/--clear-highlight, --merge-from-rem-id, rich text options, or card-hint options for update. Use insert-children, replace-children, or update-tags for other writes.'
           );
         }
 
@@ -109,12 +131,24 @@ export function registerUpdateCommand(program: Command): void {
         if (opts.mergeFromRemId !== undefined) payload.mergeFromRemId = opts.mergeFromRemId;
         if (richText !== undefined) payload.richText = richText;
         if (richTextBack !== undefined) payload.richTextBack = richTextBack;
-        if (opts.clearHighlight) {
-          payload.highlight = null;
-        } else if (opts.highlight !== undefined) {
-          payload.highlight = /^\d+$/.test(opts.highlight)
-            ? Number(opts.highlight)
-            : opts.highlight;
+        if (opts.highlight !== undefined || opts.clearHighlight) {
+          if (opts.clearHighlight) {
+            payload.highlight = null;
+          } else {
+            payload.highlight = /^\d+$/.test(opts.highlight)
+              ? Number(opts.highlight)
+              : opts.highlight;
+          }
+        }
+        if (opts.clearFrontCardHint) {
+          payload.frontCardHint = null;
+        } else if (opts.frontCardHint !== undefined) {
+          payload.frontCardHint = opts.frontCardHint;
+        }
+        if (opts.clearBackCardHint) {
+          payload.backCardHint = null;
+        } else if (opts.backCardHint !== undefined) {
+          payload.backCardHint = opts.backCardHint;
         }
 
         const result = await client.execute('update_note', payload);
