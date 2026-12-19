@@ -349,6 +349,23 @@ describe('Config', () => {
         'wsToken must not be empty'
       );
     });
+
+    it('validates merged ports from env and config file', () => {
+      process.env.REMNOTE_WS_PORT = '70000';
+      expect(() => getConfig({})).toThrow('Invalid WebSocket port');
+      delete process.env.REMNOTE_WS_PORT;
+
+      process.env.REMNOTE_HTTP_PORT = '0';
+      expect(() => getConfig({})).toThrow('Invalid HTTP port');
+      delete process.env.REMNOTE_HTTP_PORT;
+
+      expect(() => getConfigFromToml('[server]\nwsPort = 99999\n')).toThrow(
+        'Config key "wsPort" must be between 1 and 65535'
+      );
+      expect(() => getConfigFromToml('[server]\nhttpPort = 0\n')).toThrow(
+        'Config key "httpPort" must be between 1 and 65535'
+      );
+    });
   });
 
   function getConfigFromToml(

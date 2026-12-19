@@ -81,7 +81,13 @@ export function registerReadCommand(program: Command): void {
                   .join(' <- ')}`
               );
             }
-            if (r.aliases && Array.isArray(r.aliases) && r.aliases.length > 0) {
+            if (Array.isArray(r.aliasDetails) && r.aliasDetails.length > 0) {
+              lines.push(
+                `Aliases: ${(r.aliasDetails as Array<{ aliasRemId?: string; text?: string }>)
+                  .map((a) => `${a.text ?? ''} [${a.aliasRemId ?? '?'}]`)
+                  .join(', ')}`
+              );
+            } else if (r.aliases && Array.isArray(r.aliases) && r.aliases.length > 0) {
               lines.push(`Aliases: ${(r.aliases as string[]).join(', ')}`);
             }
             const formattedTags = formatTags(r.tags);
@@ -89,6 +95,28 @@ export function registerReadCommand(program: Command): void {
               lines.push(`Tags: ${formattedTags}`);
             }
             if (r.cardDirection) lines.push(`Card: ${r.cardDirection}`);
+            if (typeof r.frontCardHint === 'string' && r.frontCardHint.length > 0) {
+              lines.push(`Front hint: ${r.frontCardHint}`);
+            }
+            if (typeof r.backCardHint === 'string' && r.backCardHint.length > 0) {
+              lines.push(`Back hint: ${r.backCardHint}`);
+            }
+            if (r.features && typeof r.features === 'object' && !Array.isArray(r.features)) {
+              const f = r.features as Record<string, unknown>;
+              const activeFeatures: string[] = [];
+              if (f.isExtraCardDetail) activeFeatures.push('extraCardDetail');
+              if (typeof f.todoStatus === 'string') activeFeatures.push(`todo=${f.todoStatus}`);
+              if (typeof f.codeLanguage === 'string') activeFeatures.push(`code=${f.codeLanguage}`);
+              if (f.isQuote) activeFeatures.push('quote');
+              if (f.isListItem) activeFeatures.push('listItem');
+              if (typeof f.templateRemId === 'string')
+                activeFeatures.push(`template=${f.templateRemId}`);
+              if (f.multipleChoice) activeFeatures.push('multipleChoice');
+              if (f.isCardItem) activeFeatures.push('cardItem');
+              if (activeFeatures.length > 0) {
+                lines.push(`Features: ${activeFeatures.join(', ')}`);
+              }
+            }
             if (Array.isArray(r.media) && r.media.length > 0) {
               lines.push(`Media: ${r.media.length}`);
               for (const item of r.media) {

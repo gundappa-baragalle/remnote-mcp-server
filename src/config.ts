@@ -50,18 +50,7 @@ export function getConfig(
     logLevel = 'debug';
   }
 
-  // Validate CLI port ranges before merging
-  if (cliOptions.wsPort !== undefined && (cliOptions.wsPort < 1 || cliOptions.wsPort > 65535)) {
-    throw new Error(`Invalid WebSocket port: ${cliOptions.wsPort}. Must be between 1 and 65535.`);
-  }
-  if (
-    cliOptions.httpPort !== undefined &&
-    (cliOptions.httpPort < 1 || cliOptions.httpPort > 65535)
-  ) {
-    throw new Error(`Invalid HTTP port: ${cliOptions.httpPort}. Must be between 1 and 65535.`);
-  }
-
-  // Get ports with CLI > env > default precedence
+  // Get ports with CLI > env > config file > default precedence
   const wsPort =
     cliOptions.wsPort ??
     parseOptionalPortEnv(process.env.REMNOTE_WS_PORT) ??
@@ -72,6 +61,14 @@ export function getConfig(
     parseOptionalPortEnv(process.env.REMNOTE_HTTP_PORT) ??
     configOptions.httpPort ??
     3001;
+
+  // Validate merged port ranges regardless of source (CLI, env, or config file)
+  if (!Number.isInteger(wsPort) || wsPort < 1 || wsPort > 65535) {
+    throw new Error(`Invalid WebSocket port: ${wsPort}. Must be between 1 and 65535.`);
+  }
+  if (!Number.isInteger(httpPort) || httpPort < 1 || httpPort > 65535) {
+    throw new Error(`Invalid HTTP port: ${httpPort}. Must be between 1 and 65535.`);
+  }
 
   // Get hosts with CLI > env > default precedence
   // SECURITY: WebSocket ALWAYS binds to localhost, regardless of env var or CLI option

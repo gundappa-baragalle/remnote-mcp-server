@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.1] - 2026-12-20
+
+### Added
+
+- Expose `aliasDetails` (`Array<{ aliasRemId, text }>`) on `remnote_read_note` output schema (populated by bridge
+  `0.23.1` in `view: "full"`) so callers can discover alias Rem IDs for `remnote_set_property`
+  `rem_reference.aliasId`.
+- Add `--dry-run` to `remnote-cli create-mcq --file` to validate every MCQ entry locally against
+  `CreateMultipleChoiceSchema` without calling the bridge or creating any Rems (reports `valid`/`invalid` counts and
+  per-item issues; exits `1` if any item is invalid).
+
+### Fixed
+
+- Validate merged `wsPort`/`httpPort` in `src/config.ts` after applying CLI > env > config file > default precedence so
+  invalid ports from environment variables or config files are rejected consistently.
+- Surface newer fields in CLI `--text` output: `read` (`aliasDetails` IDs, `frontCardHint`/`backCardHint`, active
+  `features`), `status` (`Gates`, `Powerups`), `update` (echoed `frontCardHint`/`backCardHint`), and `plan-*`
+  (`steps=completed/total`).
+- Bump `remnote_get_playbook` to `1.17.0` with `aliasDetails` discovery guidance and update `SKILL.md` and command/tool
+  reference docs.
+
 ## [0.23.0] - 2026-12-20
 
 ### Added
