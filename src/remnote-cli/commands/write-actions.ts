@@ -396,6 +396,15 @@ export function registerSetRemFeaturesCommand(program: Command): void {
     .option('--no-list-item', 'Unmark the Rem as a list item')
     .option('--template-rem-id <id>', 'Apply this template Rem', validate)
     .option('--clear-template', 'Remove the applied template')
+    .option('--multiple-choice', 'Apply the Multiple Choice powerup (question Rem)')
+    .option('--no-multiple-choice', 'Remove the Multiple Choice powerup')
+    .option('--card-item', 'Mark the Rem as a card item (e.g. a multiple-choice option)')
+    .option('--no-card-item', 'Unmark the Rem as a card item')
+    .option('--multiple-choice-correct', 'Mark this option as the correct multiple-choice answer')
+    .option(
+      '--no-multiple-choice-correct',
+      'Unmark this option as the correct multiple-choice answer'
+    )
     .action(async (remId: string, opts) => {
       const globalOpts = program.opts();
       const format: OutputFormat = globalOpts.text ? 'text' : 'json';
@@ -418,10 +427,15 @@ export function registerSetRemFeaturesCommand(program: Command): void {
         if (opts.listItem !== undefined) payload.isListItem = opts.listItem;
         if (opts.clearTemplate) payload.templateRemId = null;
         else if (opts.templateRemId !== undefined) payload.templateRemId = opts.templateRemId;
+        if (opts.multipleChoice !== undefined) payload.multipleChoice = opts.multipleChoice;
+        if (opts.cardItem !== undefined) payload.isCardItem = opts.cardItem;
+        if (opts.multipleChoiceCorrect !== undefined) {
+          payload.multipleChoiceCorrectAnswer = opts.multipleChoiceCorrect;
+        }
 
         if (Object.keys(payload).length === 1) {
           throw new Error(
-            'Provide at least one feature option (for example --extra-card-detail, --todo-status, --quote).'
+            'Provide at least one feature option (for example --extra-card-detail, --todo-status, --quote, --multiple-choice).'
           );
         }
 
@@ -436,6 +450,13 @@ export function registerSetRemFeaturesCommand(program: Command): void {
               `quote=${String(r.isQuote ?? '?')}`,
               `listItem=${String(r.isListItem ?? '?')}`,
               ...(r.templateRemId ? [`template=${String(r.templateRemId)}`] : []),
+              ...(r.multipleChoice !== undefined
+                ? [`multipleChoice=${String(r.multipleChoice)}`]
+                : []),
+              ...(r.isCardItem !== undefined ? [`cardItem=${String(r.isCardItem)}`] : []),
+              ...(r.multipleChoiceCorrectNote
+                ? [`note=${String(r.multipleChoiceCorrectNote)}`]
+                : []),
             ];
             return `Updated features on ${r.remId ?? remId}: ${parts.join(', ')}`;
           })

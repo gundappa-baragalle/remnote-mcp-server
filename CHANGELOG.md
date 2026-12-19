@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.0] - 2026-12-19
+
+### Added
+
+- Native multiple-choice support: `remnote_status.powerupRemIds` now includes `mc` (Multiple Choice), and
+  `remnote_set_rem_features` gains `multipleChoice` (apply/remove the `mc` powerup on a question Rem),
+  `isCardItem` (mark/unmark an option Rem as a card item), and `multipleChoiceCorrectAnswer` (attempted via SDK
+  setter when available; otherwise the result returns `multipleChoiceCorrectNote` — RemNote treats the second option
+  as correct by default and shuffles options in practice, so place the correct option first or mark it in RemNote).
+  Full-view `features` readback includes `multipleChoice` and `isCardItem`. CLI `set-rem-features` gains
+  `--multiple-choice`/`--no-multiple-choice`, `--card-item`/`--no-card-item`, and
+  `--multiple-choice-correct`/`--no-multiple-choice-correct`.
+
+### Changed
+
+- Update `remnote_get_playbook` (1.14.0) with native MCQ creation guidance and the `mc` powerup ID.
+
 ## [0.21.0] - 2026-12-19
 
 ### Added

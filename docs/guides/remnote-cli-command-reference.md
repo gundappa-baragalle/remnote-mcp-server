@@ -428,6 +428,9 @@ remnote-cli set-rem-features <rem-id> --no-extra-card-detail --clear-code --clea
 | `--list-item` / `--no-list-item` | unset | Set/clear the list-item flag         |
 | `--template-rem-id <id>`      | none    | Template Rem to apply                |
 | `--clear-template`            | false   | Remove the applied template          |
+| `--multiple-choice` / `--no-multiple-choice` | unset | Apply/remove Multiple Choice (`mc`) on a question Rem |
+| `--card-item` / `--no-card-item` | unset | Mark/unmark a card item (MCQ option) |
+| `--multiple-choice-correct` / `--no-multiple-choice-correct` | unset | Mark/unmark correct MCQ answer (SDK may report `multipleChoiceCorrectNote`; first option is correct by default) |
 
 ## create-table
 

@@ -807,6 +807,43 @@ describe('command bridge action mapping', () => {
     executeSpy.mockRestore();
   });
 
+  it('maps set-rem-features multiple-choice flags to set_rem_features payload', async () => {
+    const mcSpy = await runCommand(['set-rem-features', 'rem123', '--multiple-choice']);
+    expect(mcSpy).toHaveBeenCalledWith('set_rem_features', {
+      remId: 'rem123',
+      multipleChoice: true,
+    });
+    mcSpy.mockRestore();
+
+    const optionSpy = await runCommand([
+      'set-rem-features',
+      'rem123',
+      '--card-item',
+      '--multiple-choice-correct',
+    ]);
+    expect(optionSpy).toHaveBeenCalledWith('set_rem_features', {
+      remId: 'rem123',
+      isCardItem: true,
+      multipleChoiceCorrectAnswer: true,
+    });
+    optionSpy.mockRestore();
+
+    const clearSpy = await runCommand([
+      'set-rem-features',
+      'rem123',
+      '--no-multiple-choice',
+      '--no-card-item',
+      '--no-multiple-choice-correct',
+    ]);
+    expect(clearSpy).toHaveBeenCalledWith('set_rem_features', {
+      remId: 'rem123',
+      multipleChoice: false,
+      isCardItem: false,
+      multipleChoiceCorrectAnswer: false,
+    });
+    clearSpy.mockRestore();
+  });
+
   it('maps set-rem-features clear flags to null payloads', async () => {
     const executeSpy = await runCommand([
       'set-rem-features',

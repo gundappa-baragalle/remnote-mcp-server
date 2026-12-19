@@ -150,6 +150,11 @@ async function runChecks() {
   check('status write gate enabled', status && status.acceptWriteOperations === true, status);
   const powerupX = status && status.powerupRemIds && status.powerupRemIds.x;
   check('status exposes powerupRemIds.x', Boolean(powerupX), status && status.powerupRemIds);
+  check(
+    'status exposes powerupRemIds.mc',
+    Boolean(status && status.powerupRemIds && status.powerupRemIds.mc),
+    status && status.powerupRemIds
+  );
 
   const title = `[BRIDGE-LIVE-SMOKE] ${new Date().toISOString()}`;
   const created = await request('create_note', { title, asDocument: true });
@@ -324,6 +329,21 @@ async function runChecks() {
     check('set_font_size set H2', font.fontSize === 'H2', font);
     const fontCleared = await request('set_font_size', { remId: richId, size: null });
     check('set_font_size clear', fontCleared.fontSize === null, fontCleared);
+
+    const mcSet = await request('set_rem_features', { remId: richId, multipleChoice: true });
+    check('set_rem_features multipleChoice applies mc', mcSet.multipleChoice === true, mcSet);
+    const cardItemSet = await request('set_rem_features', { remId: childAId, isCardItem: true });
+    check('set_rem_features isCardItem marks option', cardItemSet.isCardItem === true, cardItemSet);
+    const mcCorrect = await request('set_rem_features', {
+      remId: childAId,
+      multipleChoiceCorrectAnswer: true,
+    });
+    check(
+      'set_rem_features correct-answer reporting is honest',
+      mcCorrect.multipleChoiceCorrectNote === undefined ||
+        String(mcCorrect.multipleChoiceCorrectNote).includes('first option'),
+      mcCorrect
+    );
 
     const sourceAdded = await request('add_source', {
       remId: richId,

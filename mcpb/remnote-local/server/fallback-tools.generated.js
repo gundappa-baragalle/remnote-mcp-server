@@ -751,7 +751,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_set_rem_features',
     description:
-      'Set controlled powerup/quote/list features on a Rem: Extra Card Detail, Todo status, Code language, quote/list-item flags, and applied template. Only provided fields change; at least one feature field is required. Returns the post-write feature readback.',
+      'Set controlled powerup/quote/list features on a Rem: Extra Card Detail, Todo status, Code language, quote/list-item flags, applied template, Multiple Choice question (multipleChoice on the question Rem) with card-item options (isCardItem on each option child). Only provided fields change; at least one feature field is required. Returns the post-write feature readback. multipleChoiceCorrectAnswer is attempted via SDK setter when available; otherwise the result carries multipleChoiceCorrectNote (RemNote treats the first option as correct by default, so place the correct option first or mark it in the RemNote UI).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -783,6 +783,21 @@ export const FALLBACK_TOOLS = [
         templateRemId: {
           type: ['string', 'null'],
           description: 'Template Rem ID to apply, or null to remove the applied template',
+        },
+        multipleChoice: {
+          type: 'boolean',
+          description:
+            'Apply (true) or remove (false) the Multiple Choice powerup (mc) on this question Rem; its direct children become the options',
+        },
+        isCardItem: {
+          type: 'boolean',
+          description:
+            'Mark (true) or unmark (false) this Rem as a card item (each multiple-choice option child should be a card item)',
+        },
+        multipleChoiceCorrectAnswer: {
+          type: 'boolean',
+          description:
+            'Mark (true) or unmark (false) this option as the correct multiple-choice answer; see multipleChoiceCorrectNote when the SDK has no setter',
         },
         timeoutMs: {
           type: 'number',
