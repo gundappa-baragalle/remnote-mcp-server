@@ -274,6 +274,31 @@ describe('Tool Definitions', () => {
     expect(readProps.ancestorsTruncated).toBeDefined();
   });
 
+  it('should validate full-view read features including multipleChoice and isCardItem', () => {
+    const readProps = (READ_NOTE_TOOL.outputSchema.properties ?? {}) as Record<string, unknown>;
+    const featuresSchema = readProps.features as {
+      properties?: Record<string, unknown>;
+    };
+    expect(featuresSchema.properties).toHaveProperty('multipleChoice');
+    expect(featuresSchema.properties).toHaveProperty('isCardItem');
+
+    const validator = new AjvJsonSchemaValidator();
+    const result = validator.getValidator(READ_NOTE_TOOL.outputSchema)({
+      remId: 'rem-1',
+      title: 'Question',
+      headline: 'Question',
+      remType: 'text',
+      features: {
+        isExtraCardDetail: false,
+        isQuote: false,
+        isListItem: false,
+        multipleChoice: true,
+        isCardItem: false,
+      },
+    });
+    expect(result.valid).toBe(true);
+  });
+
   it('should advertise tag fields in search/read output schemas', () => {
     const searchResultProps = ((
       SEARCH_TOOL.outputSchema.properties.results as {
