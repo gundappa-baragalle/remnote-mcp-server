@@ -329,7 +329,7 @@ export const FALLBACK_TOOLS = [
         },
         highlight: {
           description:
-            'Highlight color palette ID applied to the Rem text (e.g. 3), or null to remove highlighting',
+            'Highlight color palette ID applied to the Rem text (numeric only, e.g. 3; color names are rejected), or null to remove highlighting',
         },
         mergeFromRemId: {
           type: 'string',

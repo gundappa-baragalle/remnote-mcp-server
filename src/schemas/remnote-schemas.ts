@@ -296,10 +296,17 @@ export const UpdateNoteSchema = z
     addAliases: AliasArraySchema.describe('Aliases to add if not already present'),
     removeAliases: AliasArraySchema.describe('Aliases to remove by exact normalized match'),
     highlight: z
-      .union([z.string().min(1), z.number(), z.null()])
+      .union([
+        z
+          .string()
+          .regex(/^\d+$/, 'highlight must be a numeric palette ID (e.g. 3) or null')
+          .describe('Numeric highlight palette ID as a string (e.g. "3")'),
+        z.number().int().nonnegative().describe('Numeric highlight palette ID (e.g. 3)'),
+        z.null().describe('Remove highlighting'),
+      ])
       .optional()
       .describe(
-        'Highlight color palette ID applied to the Rem text (e.g. 3), or null to remove highlighting'
+        'Highlight color palette ID applied to the Rem text (numeric only, e.g. 3; color names are rejected), or null to remove highlighting'
       ),
     mergeFromRemId: z
       .string()
