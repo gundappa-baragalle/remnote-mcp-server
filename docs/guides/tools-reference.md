@@ -32,6 +32,7 @@ write may still complete in RemNote — verify current state before retrying and
 | `remnote_set_rem_features` | Set powerup features | Extra Card Detail, Todo, Code, quote/list-item, applied template, Multiple Choice questions + card-item options |
 | `remnote_create_table` | Create an Advanced Table | Table/tag + property columns from name/type definitions (types applied when the SDK exposes a setter) |
 | `remnote_create_table_row` | Add a table row | Tagged row Rem with initial property values |
+| `remnote_create_multiple_choice` | Create a native MCQ atomically | One-call question + `mc` + card-item options (correct option first) + Extra Card Detail rationales/explanation |
 | `remnote_manage_portal` | Manage portals | Create portals, add/remove Rems, read included Rems without reparenting |
 | `remnote_create_link_rem` | Create an external link Rem | http(s) link Rem with optional Title powerup text |
 | `remnote_query_cards` | Inspect flashcards | Card IDs/types, history, due/last/wrong, study states, marks, paging |
@@ -568,6 +569,31 @@ Markdown writes (`remnote_create_note` content, `remnote_insert_children`, `remn
 lines starting with `/extra` into Extra Card Detail powerup Rems and `/hint` lines nested under a card into card-hint
 metadata. Full views (`view: "full"`) expose `frontCardHint`/`backCardHint` on search/read/structured results and
 `features` plus `rawText`/`rawBackText` on `remnote_read_note`.
+
+## remnote_create_multiple_choice
+
+Create a native RemNote multiple-choice card atomically in one call: creates the question Rem with Multiple Choice
+(`mc`), creates each option child marked as a card item with the correct option placed at index `0` (SDK 0.0.46 has no
+correct-answer setter; RemNote treats the first option as correct by default and shuffles options in practice), adds
+optional Extra Card Detail rationales under options, and adds an optional Extra Card Detail explanation under the
+question. Validates every input before creating any Rem and rolls back every created Rem if any step fails.
+
+Optional `frontCardHint` writes `card-hint-back` onto the question text (verified live in RemNote's MC study UI as a
+lightbulb hint pill on both front and answered views). `backCardHint` is intentionally excluded because native MC cards
+are forward-only and never render `card-hint-front`.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `question` | string | Yes | Question text (markdown supported, including `[[id:<remId>]]`) |
+| `options` | `{ text, rationale? }[]` | Yes | At least 2 options with unique trimmed `text`; `rationale` creates an Extra Card Detail child under that option |
+| `correctOption` | integer \| string | Yes | 0-based index into `options` OR exact trimmed option text; placed first in editor order |
+| `parentRemId` | string | No | Optional parent Rem ID for the question |
+| `explanation` | string | No | Optional Extra Card Detail child under the question |
+| `frontCardHint` | string | No | Optional hint rendered as a lightbulb pill on the MC card during practice |
+| `timeoutMs` | number | No | Per-call bridge wait timeout in ms (default `60000`, max `180000`) |
+
+Returns `{ questionRemId, title, optionRemIds, correctOptionId, correctOptionText, frontCardHint? }`, where
+`optionRemIds` is in editor order (`optionRemIds[0] === correctOptionId`).
 
 ## remnote_create_table
 

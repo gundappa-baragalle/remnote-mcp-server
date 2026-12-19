@@ -24,7 +24,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 
 ## Contract Map (Current)
 
-### External MCP Tool Surface (32)
+### External MCP Tool Surface (33)
 
 - `remnote_create_note`
 - `remnote_search`
@@ -39,6 +39,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote_set_rem_features`
 - `remnote_create_table`
 - `remnote_create_table_row`
+- `remnote_create_multiple_choice`
 - `remnote_manage_portal`
 - `remnote_create_link_rem`
 - `remnote_query_cards`
@@ -72,6 +73,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote-cli set-rem-features`
 - `remnote-cli create-table`
 - `remnote-cli create-table-row`
+- `remnote-cli create-mcq`
 - `remnote-cli manage-portal`
 - `remnote-cli create-link-rem`
 - `remnote-cli query-cards`
@@ -97,7 +99,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 
 - Most tools map to same conceptual bridge actions (`create_note`, `search`, `search_by_tag`, `read_note`, `get_media_locator`,
   `list_children`, `move_note`, `delete_note`, `update_note`, `set_document_status`, `set_rem_features`,
-  `create_table`, `create_table_row`, `manage_portal`, `create_link_rem`, `query_cards`, `get_property_values`,
+  `create_table`, `create_table_row`, `create_multiple_choice`, `manage_portal`, `create_link_rem`, `query_cards`, `get_property_values`,
   `set_rich_text`, `set_image_size`, `set_font_size`, `add_source`, `insert_children`, `replace_children`,
   `update_tags`, `set_property`, `append_journal`, `read_table`, `get_status`).
 - Bridge actions are serialized FIFO by the plugin (`get_status` exempt). Every bridge-backed tool accepts `timeoutMs`

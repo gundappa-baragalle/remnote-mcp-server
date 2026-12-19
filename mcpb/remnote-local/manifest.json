@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "remnote-local",
   "display_name": "RemNote Local",
-  "version": "0.22.3",
+  "version": "0.23.0",
   "description": "Use a locally running RemNote MCP Server from Claude Desktop or Cowork without a public HTTPS tunnel.",
   "long_description": "RemNote Local is a Claude Desktop extension that exposes RemNote MCP tools over stdio and forwards calls to a local remnote-mcp-server Streamable HTTP endpoint. It can also be used by Claude Cowork in Claude Desktop when desktop extensions are enabled. Start remnote-mcp-server and keep the RemNote Automation Bridge plugin connected before using the tools.",
   "author": { "name": "Robert Spiegel", "email": "nightingale7@gmail.com" },
@@ -91,6 +91,10 @@
     {
       "name": "remnote_create_table_row",
       "description": "Create a row Rem tagged with an Advanced Table, with optional initial property values keyed by exact property Rem ID. Property IDs are validated against the table."
+    },
+    {
+      "name": "remnote_create_multiple_choice",
+      "description": "Create a native RemNote multiple-choice card atomically in one call: question Rem with Multiple Choice (mc) powerup, option children marked as card items with the correct option placed first (RemNote SDK 0.0.46 has no correct-answer setter; index 0 is correct by default and options shuffle in practice), optional per-option Extra Card Detail rationales, optional Extra Card Detail explanation under the question, and optional frontCardHint (verified live in RemNote MC study UI as a lightbulb hint pill; backCardHint is omitted because MC cards are forward-only and never render card-hint-front). Validates every input before creating any Rem and rolls back everything created so far if any step fails. Requires write operations."
     },
     {
       "name": "remnote_manage_portal",

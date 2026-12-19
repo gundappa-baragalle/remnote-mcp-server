@@ -22,6 +22,7 @@ import {
 import { registerJournalCommand } from './commands/journal.js';
 import { registerStatusCommand } from './commands/status.js';
 import { registerReadTableCommand } from './commands/table.js';
+import { registerCreateMcqCommand } from './commands/mcq.js';
 import { registerGetMediaCommand } from './commands/media.js';
 import {
   registerAddSourceCommand,
@@ -78,6 +79,7 @@ export function createProgram(version: string): Command {
   registerSetPropertyCommand(program);
   registerCreateTableCommand(program);
   registerCreateTableRowCommand(program);
+  registerCreateMcqCommand(program);
   registerManagePortalCommand(program);
   registerCreateLinkRemCommand(program);
   registerQueryCardsCommand(program);

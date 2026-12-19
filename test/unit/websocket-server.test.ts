@@ -1093,6 +1093,7 @@ describe('WebSocketServer - Authentication and heartbeat', () => {
     const writeActions = [
       'create_table',
       'create_table_row',
+      'create_multiple_choice',
       'create_link_rem',
       'set_rich_text',
       'set_image_size',

@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.0] - 2026-12-20
+
+### Added
+
+- Add `remnote_create_multiple_choice` MCP tool (bridge action `create_multiple_choice`, write timeout 60 s default /
+  180 s max) and bundled CLI command `remnote-cli create-mcq`:
+  - Creates a native RemNote multiple-choice card atomically in one call with the correct option placed first (SDK
+    0.0.46 has no correct-answer setter; RemNote treats index `0` as correct by default and shuffles options in
+    practice), `mc` powerup on the question, `isCardItem` on each option, optional Extra Card Detail rationales under
+    options, and an optional Extra Card Detail explanation under the question.
+  - Validates all inputs before creating any Rem (at least 2 options, unique trimmed texts, exactly one matching
+    `correctOption` by 0-based index or exact option text) and rolls back created Rems on failure.
+  - Optional `frontCardHint` writes `card-hint-back` onto the question text (verified live in RemNote's MC study UI as
+    a lightbulb hint pill on both front and answered views); `backCardHint` is intentionally excluded because native MC
+    cards are forward-only and never render `card-hint-front`.
+  - CLI `create-mcq` supports single mode (`--question`, repeatable `--option`, repeatable `--rationale <index:text>`,
+    `--correct-index`/`--correct-text`, `--parent-id`, `--explanation`, `--front-card-hint`, `--timeout-ms`) and
+    sequential bulk `--file` JSON array mode (reports created IDs and per-item failures without aborting the batch).
+- Bump `remnote_get_playbook` to `1.16.0` with MCQ-creator guidance, regenerate MCPB metadata, and update `AGENTS.md`,
+  `skills/remnote/SKILL.md`, `docs/guides/tools-reference.md`, and `docs/guides/remnote-cli-command-reference.md`.
+
 ## [0.22.2] - 2026-12-20
 
 ### Fixed
