@@ -32,6 +32,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `--content-mode` in `skills/remnote/SKILL.md`, and align `docs/guides/tools-reference.md` and
   `docs/guides/remnote-cli-command-reference.md` with the current contract.
 
+## [0.22.3] - 2026-12-20
+
+### Fixed
+
+- `remnote_update_note` highlight now accepts only numeric palette IDs (integer, or numeric string; color names such
+  as `"Yellow"` are rejected during validation). The bridge likewise rejects non-numeric values before writing,
+  preventing live plugin hangs from invalid highlight data.
+
 ## [0.22.1] - 2026-12-19
 
 ### Fixed

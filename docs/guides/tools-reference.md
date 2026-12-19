@@ -423,7 +423,7 @@ rich-text front/back composition, or merging another Rem into this one.
 | `title` | string | No | New title for the note (cannot be combined with `richText`) |
 | `addAliases` | string[] | No | Aliases to add if not already present after whitespace normalization |
 | `removeAliases` | string[] | No | Aliases to remove by exact normalized, case-sensitive match |
-| `highlight` | string \| number \| null | No | Highlight color palette ID applied to the Rem text (e.g. `3`), or `null` to remove highlighting |
+| `highlight` | number \| numeric string \| null | No | Highlight color palette ID applied to the Rem text (numeric only, e.g. `3`; color names are rejected), or `null` to remove highlighting |
 | `mergeFromRemId` | string | No | Merge this source Rem into the target (keeps the source name as an alias); must differ from `remId` |
 | `richText` | token[] | No | Set the front text from typed tokens (cannot be combined with `title`) |
 | `richTextBack` | token[] | No | Set the back text (flashcard answer side) from typed tokens |

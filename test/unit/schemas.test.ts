@@ -335,6 +335,15 @@ describe('UpdateNoteSchema', () => {
   it('should accept highlight-only updates', () => {
     expect(UpdateNoteSchema.parse({ remId: 'rem-456', highlight: 3 }).highlight).toBe(3);
     expect(UpdateNoteSchema.parse({ remId: 'rem-456', highlight: null }).highlight).toBeNull();
+    expect(UpdateNoteSchema.parse({ remId: 'rem-456', highlight: '3' }).highlight).toBe('3');
+  });
+
+  it('should reject color-name highlight values', () => {
+    expect(() => UpdateNoteSchema.parse({ remId: 'rem-456', highlight: 'Yellow' })).toThrow(
+      'numeric palette ID'
+    );
+    expect(() => UpdateNoteSchema.parse({ remId: 'rem-456', highlight: 3.5 })).toThrow();
+    expect(() => UpdateNoteSchema.parse({ remId: 'rem-456', highlight: -1 })).toThrow();
   });
 
   it('should accept direct card hint updates and clears', () => {
