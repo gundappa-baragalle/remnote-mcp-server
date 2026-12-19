@@ -697,6 +697,13 @@ export const CreateMultipleChoiceSchema = z
       .refine((v) => v.trim().length > 0, 'explanation must not be empty')
       .optional()
       .describe('Optional Extra Card Detail explanation child under the question'),
+    frontCardHint: z
+      .string()
+      .refine((v) => v.trim().length > 0, 'frontCardHint must not be empty')
+      .optional()
+      .describe(
+        'Optional hint shown as a lightbulb pill on the MC card during practice (card-hint-back metadata). backCardHint is not supported on forward-only MC cards'
+      ),
     timeoutMs: TimeoutMsSchema,
   })
   .strict()

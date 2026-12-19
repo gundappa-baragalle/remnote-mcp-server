@@ -1590,7 +1590,7 @@ describe('Tool Handlers - get_playbook', () => {
       params: { name: 'remnote_get_playbook', arguments: {} },
     })) as ToolSuccessResult;
 
-    expect(result.structuredContent?.playbookVersion).toBe('1.15.0');
+    expect(result.structuredContent?.playbookVersion).toBe('1.16.0');
     expect(Array.isArray(result.structuredContent?.decisionTree)).toBe(true);
     expect((result.structuredContent?.decisionTree as unknown[])?.length).toBeGreaterThan(0);
     expect(result.structuredContent?.decisionTree).toContain(
@@ -2278,6 +2278,7 @@ describe('Tool Handlers - plan journal', () => {
       optionRemIds: ['o2', 'o1'],
       correctOptionId: 'o2',
       correctOptionText: '2',
+      frontCardHint: 'Smallest prime',
     };
     const sendRequest = vi.fn().mockResolvedValue(expected);
     const mockWsServer = {
@@ -2297,6 +2298,7 @@ describe('Tool Handlers - plan journal', () => {
           correctOption: 1,
           parentRemId: 'p1',
           explanation: 'Only even prime',
+          frontCardHint: 'Smallest prime',
           timeoutMs: 90000,
         },
       },
@@ -2312,6 +2314,7 @@ describe('Tool Handlers - plan journal', () => {
         correctOption: 1,
         parentRemId: 'p1',
         explanation: 'Only even prime',
+        frontCardHint: 'Smallest prime',
       },
       90000
     );
@@ -2335,10 +2338,16 @@ describe('Tool Handlers - plan journal', () => {
         correctOption: 'C',
       },
       {
-        question: 'Unsupported hint field?',
+        question: 'Unsupported back hint field?',
         options: [{ text: 'A' }, { text: 'B' }],
         correctOption: 0,
-        frontCardHint: 'nope',
+        backCardHint: 'nope',
+      },
+      {
+        question: 'Blank front hint?',
+        options: [{ text: 'A' }, { text: 'B' }],
+        correctOption: 0,
+        frontCardHint: '   ',
       },
     ];
 

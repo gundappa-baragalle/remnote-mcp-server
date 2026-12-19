@@ -1359,6 +1359,8 @@ describe('command bridge action mapping', () => {
       'parent-mcq',
       '--explanation',
       'Mnemonic text',
+      '--front-card-hint',
+      'Think innermost',
       '--timeout-ms',
       '90000',
     ]);
@@ -1371,6 +1373,7 @@ describe('command bridge action mapping', () => {
       correctOption: 1,
       parentRemId: 'parent-mcq',
       explanation: 'Mnemonic text',
+      frontCardHint: 'Think innermost',
       timeoutMs: 90000,
     });
     spyIndex.mockRestore();

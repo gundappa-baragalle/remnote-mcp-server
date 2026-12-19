@@ -94,7 +94,7 @@
     },
     {
       "name": "remnote_create_multiple_choice",
-      "description": "Create a native RemNote multiple-choice card atomically in one call: question Rem with Multiple Choice (mc) powerup, option children marked as card items with the correct option placed first (RemNote SDK 0.0.46 has no correct-answer setter; index 0 is correct by default and options shuffle in practice), optional per-option Extra Card Detail rationales, and an optional Extra Card Detail explanation under the question. Validates every input before creating any Rem and rolls back everything created so far if any step fails. Card hints are intentionally scoped out (MC cards are forward-only with empty backText and query_cards does not expose hints). Requires write operations."
+      "description": "Create a native RemNote multiple-choice card atomically in one call: question Rem with Multiple Choice (mc) powerup, option children marked as card items with the correct option placed first (RemNote SDK 0.0.46 has no correct-answer setter; index 0 is correct by default and options shuffle in practice), optional per-option Extra Card Detail rationales, optional Extra Card Detail explanation under the question, and optional frontCardHint (verified live in RemNote MC study UI as a lightbulb hint pill; backCardHint is omitted because MC cards are forward-only and never render card-hint-front). Validates every input before creating any Rem and rolls back everything created so far if any step fails. Requires write operations."
     },
     {
       "name": "remnote_manage_portal",

@@ -17,12 +17,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     options, and an optional Extra Card Detail explanation under the question.
   - Validates all inputs before creating any Rem (at least 2 options, unique trimmed texts, exactly one matching
     `correctOption` by 0-based index or exact option text) and rolls back created Rems on failure.
-  - Card hints (`frontCardHint`/`backCardHint`) are intentionally scoped out because live MC cards are forward-only
-    with empty `backText` and `query_cards` does not expose hints.
+  - Optional `frontCardHint` writes `card-hint-back` onto the question text (verified live in RemNote's MC study UI as
+    a lightbulb hint pill on both front and answered views); `backCardHint` is intentionally excluded because native MC
+    cards are forward-only and never render `card-hint-front`.
   - CLI `create-mcq` supports single mode (`--question`, repeatable `--option`, repeatable `--rationale <index:text>`,
-    `--correct-index`/`--correct-text`, `--parent-id`, `--explanation`, `--timeout-ms`) and sequential bulk `--file`
-    JSON array mode (reports created IDs and per-item failures without aborting the batch).
-- Bump `remnote_get_playbook` to `1.15.0` with MCQ-creator guidance, regenerate MCPB metadata, and update `AGENTS.md`,
+    `--correct-index`/`--correct-text`, `--parent-id`, `--explanation`, `--front-card-hint`, `--timeout-ms`) and
+    sequential bulk `--file` JSON array mode (reports created IDs and per-item failures without aborting the batch).
+- Bump `remnote_get_playbook` to `1.16.0` with MCQ-creator guidance, regenerate MCPB metadata, and update `AGENTS.md`,
   `skills/remnote/SKILL.md`, `docs/guides/tools-reference.md`, and `docs/guides/remnote-cli-command-reference.md`.
 
 ## [0.22.2] - 2026-12-20

@@ -213,9 +213,10 @@ child lines under a card become card hints; paste mode does not interpret those 
   - `remnote-cli set-rem-features <rem-id> --extra-card-detail --todo-status finished --text`
   - `remnote-cli set-rem-features <rem-id> --quote --code-language typescript --text`
   - Clear with `--no-extra-card-detail`, `--todo-status clear`, `--clear-code`, `--clear-template`.
-  - Native MCQ (one call, preferred): `remnote-cli create-mcq --question "Q?" --option "A" --option "B" --rationale "1:Why B" --correct-index 1 --explanation "Mnemonic" --parent-id <id>`
+  - Native MCQ (one call, preferred): `remnote-cli create-mcq --question "Q?" --option "A" --option "B" --rationale "1:Why B" --correct-index 1 --explanation "Mnemonic" --front-card-hint "Hint" --parent-id <id>`
     (places the correct option first because SDK 0.0.46 has no correct-answer setter; options shuffle in practice;
-    card hints are scoped out). Bulk mode: `remnote-cli create-mcq --file questions.json --parent-id <id>` runs
+    `--front-card-hint` renders as a lightbulb hint pill on the MC card, while `backCardHint` is unsupported on
+    forward-only MC cards). Bulk mode: `remnote-cli create-mcq --file questions.json --parent-id <id>` runs
     sequentially and reports created IDs plus per-item failures without aborting the batch.
   - Editing existing MC Rems: `set-rem-features` supports `--multiple-choice`, `--card-item`, and
     `--multiple-choice-correct` (honest `multipleChoiceCorrectNote` when no SDK setter is exposed).

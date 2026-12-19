@@ -11,6 +11,7 @@ interface McqResult {
   optionRemIds: string[];
   correctOptionId: string;
   correctOptionText: string;
+  frontCardHint?: string;
 }
 
 interface BulkMcqResult {
@@ -128,6 +129,11 @@ export function registerCreateMcqCommand(program: Command): void {
     .option('--parent-id <id>', 'Parent Rem ID (default parent for items in --file mode)', validate)
     .option('--explanation <text>', 'Extra Card Detail explanation under the question', validate)
     .option(
+      '--front-card-hint <text>',
+      'Hint shown as a lightbulb pill on the MC card during practice (backCardHint is unsupported)',
+      validate
+    )
+    .option(
       '--file <path>',
       'Bulk-create sequentially from a JSON array file ("-" for stdin)',
       validate
@@ -153,10 +159,11 @@ export function registerCreateMcqCommand(program: Command): void {
             (opts.rationale as string[]).length > 0 ||
             opts.correctIndex !== undefined ||
             opts.correctText !== undefined ||
-            opts.explanation !== undefined
+            opts.explanation !== undefined ||
+            opts.frontCardHint !== undefined
           ) {
             throw new Error(
-              'Do not mix --file with --question, --option, --rationale, --correct-index, --correct-text, or --explanation.'
+              'Do not mix --file with --question, --option, --rationale, --correct-index, --correct-text, --explanation, or --front-card-hint.'
             );
           }
 
@@ -260,6 +267,7 @@ export function registerCreateMcqCommand(program: Command): void {
         };
         if (opts.parentId !== undefined) payload.parentRemId = opts.parentId;
         if (opts.explanation !== undefined) payload.explanation = opts.explanation;
+        if (opts.frontCardHint !== undefined) payload.frontCardHint = opts.frontCardHint;
         if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
 
         const result = await client.execute('create_multiple_choice', payload);
