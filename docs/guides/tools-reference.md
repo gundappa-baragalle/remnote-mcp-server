@@ -29,7 +29,7 @@ write may still complete in RemNote — verify current state before retrying and
 | `remnote_set_document_status` | Set document status | Dry-run-first document marking without removing concept/card status |
 | `remnote_move_note` | Move a Rem safely | Dry-run-first hierarchy reorganization |
 | `remnote_delete_note` | Delete a Rem and descendants | Guarded permanent deletion (dry-run default, bridge setting opt-in) |
-| `remnote_set_rem_features` | Set powerup features | Extra Card Detail, Todo, Code, quote/list-item, applied template |
+| `remnote_set_rem_features` | Set powerup features | Extra Card Detail, Todo, Code, quote/list-item, applied template, Multiple Choice questions + card-item options |
 | `remnote_create_table` | Create an Advanced Table | Table/tag + property columns from name/type definitions (types applied when the SDK exposes a setter) |
 | `remnote_create_table_row` | Add a table row | Tagged row Rem with initial property values |
 | `remnote_manage_portal` | Manage portals | Create portals, add/remove Rems, read included Rems without reparenting |
@@ -542,7 +542,15 @@ Rem has descendants — `expectedDescendantCount` from the preview.
 
 Set controlled powerup/quote/list features on a Rem. Only provided fields change; at least one feature field is required.
 Returns the post-write feature readback (`isExtraCardDetail`, optional `todoStatus`/`codeLanguage`, `isQuote`,
-`isListItem`, optional `templateRemId`).
+`isListItem`, optional `templateRemId`, `multipleChoice`, `isCardItem`, and `multipleChoiceCorrectNote` when a
+correct-answer flag could not be applied).
+
+To create a native multiple-choice card: create the question Rem and each option as a direct child Rem, apply
+`multipleChoice: true` to the question, `isCardItem: true` to each option, and per-option explanations as `/extra`
+child lines under each option (markdown creates) or Extra Card Detail children. The current SDK has no
+correct-answer setter: `multipleChoiceCorrectAnswer: true` is attempted if exposed and otherwise returns
+`multipleChoiceCorrectNote` — RemNote treats the first option (index 0) as correct when none is flagged and shuffles
+options in practice, so place the correct option first or mark it via RemNote’s option menu (“Correct Answer”).
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -553,6 +561,9 @@ Returns the post-write feature readback (`isExtraCardDetail`, optional `todoStat
 | `isQuote` | boolean | No | Quote flag |
 | `isListItem` | boolean | No | List-item flag |
 | `templateRemId` | string \| null | No | Template Rem to apply, or null to remove |
+| `multipleChoice` | boolean | No | Apply/remove the Multiple Choice (`mc`) powerup on a question Rem |
+| `isCardItem` | boolean | No | Mark/unmark this Rem as a card item (e.g. an MCQ option) |
+| `multipleChoiceCorrectAnswer` | boolean | No | Mark/unmark this option as correct (see note above) |
 
 Markdown writes (`remnote_create_note` content, `remnote_insert_children`, `remnote_replace_children`) also convert
 lines starting with `/extra` into Extra Card Detail powerup Rems and `/hint` lines nested under a card into card-hint

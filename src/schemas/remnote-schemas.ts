@@ -577,6 +577,24 @@ export const SetRemFeaturesSchema = z
       .nullable()
       .optional()
       .describe('Template Rem ID to apply, or null to remove the applied template'),
+    multipleChoice: z
+      .boolean()
+      .optional()
+      .describe(
+        'Apply (true) or remove (false) the Multiple Choice powerup (mc), turning this Rem into a multiple-choice question whose direct children are the options'
+      ),
+    isCardItem: z
+      .boolean()
+      .optional()
+      .describe(
+        'Mark (true) or unmark (false) this Rem as a card item — for multiple-choice, each option child should be a card item'
+      ),
+    multipleChoiceCorrectAnswer: z
+      .boolean()
+      .optional()
+      .describe(
+        'Mark (true) or unmark (false) this option Rem as the correct multiple-choice answer. The current SDK exposes no setter: the bridge calls it if present, otherwise reports multipleChoiceCorrectNote (RemNote treats the first option as correct by default)'
+      ),
     timeoutMs: TimeoutMsSchema,
   })
   .strict()
@@ -587,12 +605,15 @@ export const SetRemFeaturesSchema = z
       value.codeLanguage === undefined &&
       value.isQuote === undefined &&
       value.isListItem === undefined &&
-      value.templateRemId === undefined
+      value.templateRemId === undefined &&
+      value.multipleChoice === undefined &&
+      value.isCardItem === undefined &&
+      value.multipleChoiceCorrectAnswer === undefined
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message:
-          'remnote_set_rem_features requires at least one of isExtraCardDetail, todoStatus, codeLanguage, isQuote, isListItem, templateRemId',
+          'remnote_set_rem_features requires at least one of isExtraCardDetail, todoStatus, codeLanguage, isQuote, isListItem, templateRemId, multipleChoice, isCardItem, multipleChoiceCorrectAnswer',
       });
     }
   });

@@ -802,6 +802,19 @@ describe('SetRemFeaturesSchema', () => {
   it('should reject invalid todoStatus values', () => {
     expect(() => SetRemFeaturesSchema.parse({ remId: 'rem-456', todoStatus: 'done' })).toThrow();
   });
+
+  it('should accept multiple-choice fields as standalone feature updates', () => {
+    expect(SetRemFeaturesSchema.parse({ remId: 'rem-456', multipleChoice: true })).toMatchObject({
+      multipleChoice: true,
+    });
+    expect(SetRemFeaturesSchema.parse({ remId: 'rem-456', isCardItem: true })).toMatchObject({
+      isCardItem: true,
+    });
+    expect(
+      SetRemFeaturesSchema.parse({ remId: 'rem-456', multipleChoiceCorrectAnswer: true })
+    ).toMatchObject({ multipleChoiceCorrectAnswer: true });
+    expect(() => SetRemFeaturesSchema.parse({ remId: 'rem-456', multipleChoice: 'yes' })).toThrow();
+  });
 });
 
 describe('UpdateNoteSchema P1 extensions', () => {

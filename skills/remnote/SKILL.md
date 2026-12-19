@@ -207,12 +207,15 @@ child lines under a card become card hints; paste mode does not interpret those 
   - `remnote-cli insert-children <parent-rem-id> --content-file /tmp/children.md --position before --sibling-rem-id <rem-id> --text`
 - Update tags by exact tag Rem ID:
   - `remnote-cli update-tags <rem-id> --add-tag-ids <tag-rem-id> --remove-tag-ids <tag-rem-id> --text`
-  - Built-in powerup Rem IDs (from `status.powerupRemIds`: `x`, `t`, `cd`, `at`) are applied as powerups; for Extra
-    Card Detail/Todo/Code prefer `set-rem-features`.
+  - Built-in powerup Rem IDs (from `status.powerupRemIds`: `x`, `t`, `cd`, `at`, `mc`) are applied as powerups; for Extra
+    Card Detail/Todo/Code/Multiple Choice prefer `set-rem-features`.
 - Set controlled powerup/quote/list features:
   - `remnote-cli set-rem-features <rem-id> --extra-card-detail --todo-status finished --text`
   - `remnote-cli set-rem-features <rem-id> --quote --code-language typescript --text`
   - Clear with `--no-extra-card-detail`, `--todo-status clear`, `--clear-code`, `--clear-template`.
+  - Native MCQ: question Rem gets `--multiple-choice`, each option child gets `--card-item`, per-option reasons are
+    `/extra` lines under each option. Correct-answer flag has no SDK setter (result note explains) — place the correct
+    option first (RemNote default-correct; options shuffle in practice) or mark it in the RemNote UI.
   - In markdown content for `create`/`insert-children`/`replace-children`, lines starting with `/extra` become Extra
     Card Detail powerups and `/hint` lines under a card become card hints.
 - Delete a Rem and its descendants (permanent, dry-run first; requires bridge delete setting):
