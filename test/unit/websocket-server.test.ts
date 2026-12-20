@@ -1117,6 +1117,7 @@ describe('WebSocketServer - Authentication and heartbeat', () => {
     );
     expect(resolveRequestTimeout('query_cards')).toBe(READ_REQUEST_TIMEOUT_MS);
     expect(resolveRequestTimeout('get_property_values')).toBe(READ_REQUEST_TIMEOUT_MS);
+    expect(resolveRequestTimeout('get_daily_doc')).toBe(READ_REQUEST_TIMEOUT_MS);
     expect(resolveRequestTimeout('get_status')).toBe(REQUEST_TIMEOUT_MS);
   });
 });

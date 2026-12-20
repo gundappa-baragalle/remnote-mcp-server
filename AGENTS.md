@@ -24,12 +24,13 @@ When changing action names, payloads, or response semantics, validate this repo 
 
 ## Contract Map (Current)
 
-### External MCP Tool Surface (33)
+### External MCP Tool Surface (34)
 
 - `remnote_create_note`
 - `remnote_search`
 - `remnote_search_by_tag`
 - `remnote_read_note`
+- `remnote_get_daily_doc`
 - `remnote_get_media`
 - `remnote_list_children`
 - `remnote_move_note`
@@ -66,6 +67,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote-cli search`
 - `remnote-cli search-by-tag`
 - `remnote-cli read`
+- `remnote-cli get-daily-doc`
 - `remnote-cli get-media`
 - `remnote-cli list-children`
 - `remnote-cli move-note`
@@ -73,6 +75,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote-cli set-rem-features`
 - `remnote-cli create-table`
 - `remnote-cli create-table-row`
+- `remnote-cli create-table-rows`
 - `remnote-cli create-mcq`
 - `remnote-cli manage-portal`
 - `remnote-cli create-link-rem`
@@ -97,7 +100,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 
 ### Bridge Action Mapping and Compatibility
 
-- Most tools map to same conceptual bridge actions (`create_note`, `search`, `search_by_tag`, `read_note`, `get_media_locator`,
+- Most tools map to same conceptual bridge actions (`create_note`, `search`, `search_by_tag`, `read_note`, `get_daily_doc`, `get_media_locator`,
   `list_children`, `move_note`, `delete_note`, `update_note`, `set_document_status`, `set_rem_features`,
   `create_table`, `create_table_row`, `create_multiple_choice`, `manage_portal`, `create_link_rem`, `query_cards`, `get_property_values`,
   `set_rich_text`, `set_image_size`, `set_font_size`, `add_source`, `insert_children`, `replace_children`,
@@ -121,7 +124,8 @@ When changing action names, payloads, or response semantics, validate this repo 
   when the SDK exposes a property-type setter; SDK 0.0.46 exposes only `getPropertyType()`, so non-text columns report
   `typeApplied: false` with `typeNote`.
 - Bridge plugin sends WebSocket `hello` with plugin version.
-- `remnote_status` enriches output with server version + optional `version_warning` for compatibility drift.
+- `remnote_status` enriches output with server version + optional `version_warning` for compatibility drift and
+  surfaces bridge FIFO queue health (`queueDepth`, optional `inFlightAction`/`inFlightMs`).
 
 Projects are still `0.x`; prefer the same minor line across bridge and server package:
 

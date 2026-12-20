@@ -13,6 +13,7 @@ import {
   SEARCH_TOOL,
   SEARCH_BY_TAG_TOOL,
   READ_NOTE_TOOL,
+  GET_DAILY_DOC_TOOL,
   GET_MEDIA_TOOL,
   UPDATE_NOTE_TOOL,
   SET_DOCUMENT_STATUS_TOOL,
@@ -477,10 +478,13 @@ describe('Tool Definitions', () => {
     expect(STATUS_TOOL.inputSchema.required || []).toHaveLength(0);
   });
 
-  it('should advertise write-policy gates and powerup Rem IDs in STATUS_TOOL output', () => {
+  it('should advertise write-policy gates, powerup Rem IDs, and FIFO queue health in STATUS_TOOL output', () => {
     const outputProperties = STATUS_TOOL.outputSchema.properties as Record<string, unknown>;
     expect(outputProperties).toHaveProperty('acceptDeleteOperation');
     expect(outputProperties).toHaveProperty('powerupRemIds');
+    expect(outputProperties).toHaveProperty('queueDepth');
+    expect(outputProperties).toHaveProperty('inFlightAction');
+    expect(outputProperties).toHaveProperty('inFlightMs');
   });
 
   it('should have correct name for PLAYBOOK_TOOL', () => {
@@ -538,14 +542,14 @@ describe('Tool Registration', () => {
     expect(mockServer.hasHandler(ListToolsRequestSchema)).toBe(true);
   });
 
-  it('should return all 33 tools in list', async () => {
+  it('should return all 34 tools in list', async () => {
     registerAllTools(mockServer as never, mockWsServer as never, createMockLogger());
 
     const result = (await mockServer.callHandler(ListToolsRequestSchema, {})) as {
       tools: unknown[];
     };
 
-    expect(result.tools).toHaveLength(33);
+    expect(result.tools).toHaveLength(34);
   });
 
   it('should advertise timeoutMs on bridge-backed tool inputs only', () => {
@@ -572,6 +576,7 @@ describe('Tool Registration', () => {
     expect(names).toContain('remnote_search');
     expect(names).toContain('remnote_search_by_tag');
     expect(names).toContain('remnote_read_note');
+    expect(names).toContain('remnote_get_daily_doc');
     expect(names).toContain('remnote_get_media');
     expect(names).toContain('remnote_update_note');
     expect(names).toContain('remnote_set_document_status');
@@ -1590,7 +1595,7 @@ describe('Tool Handlers - get_playbook', () => {
       params: { name: 'remnote_get_playbook', arguments: {} },
     })) as ToolSuccessResult;
 
-    expect(result.structuredContent?.playbookVersion).toBe('1.17.0');
+    expect(result.structuredContent?.playbookVersion).toBe('1.18.0');
     expect(Array.isArray(result.structuredContent?.decisionTree)).toBe(true);
     expect((result.structuredContent?.decisionTree as unknown[])?.length).toBeGreaterThan(0);
     expect(result.structuredContent?.decisionTree).toContain(
@@ -2278,14 +2283,15 @@ describe('Tool Handlers - plan journal', () => {
       optionRemIds: ['o2', 'o1'],
       correctOptionId: 'o2',
       correctOptionText: '2',
+      tagRemIds: ['tag-1'],
       frontCardHint: 'Smallest prime',
     };
     const sendRequest = vi.fn().mockResolvedValue(expected);
     const mockWsServer = {
       sendRequest,
       isConnected: vi.fn().mockReturnValue(true),
-      getServerVersion: vi.fn().mockReturnValue('0.23.0'),
-      getBridgeVersion: vi.fn().mockReturnValue('0.23.0'),
+      getServerVersion: vi.fn().mockReturnValue('0.24.0'),
+      getBridgeVersion: vi.fn().mockReturnValue('0.24.0'),
     };
     registerAllTools(mockServer as never, mockWsServer as never, createMockLogger() as never);
 
@@ -2297,6 +2303,7 @@ describe('Tool Handlers - plan journal', () => {
           options: [{ text: '4' }, { text: '2', rationale: 'Smallest prime' }],
           correctOption: 1,
           parentRemId: 'p1',
+          tagRemIds: ['tag-1'],
           explanation: 'Only even prime',
           frontCardHint: 'Smallest prime',
           timeoutMs: 90000,
@@ -2313,6 +2320,7 @@ describe('Tool Handlers - plan journal', () => {
         options: [{ text: '4' }, { text: '2', rationale: 'Smallest prime' }],
         correctOption: 1,
         parentRemId: 'p1',
+        tagRemIds: ['tag-1'],
         explanation: 'Only even prime',
         frontCardHint: 'Smallest prime',
       },
@@ -2365,5 +2373,63 @@ describe('Tool Handlers - plan journal', () => {
     const props = (readTool?.outputSchema as { properties?: Record<string, unknown> } | undefined)
       ?.properties;
     expect(props?.aliasDetails).toBeDefined();
+  });
+
+  it('validates and dispatches remnote_get_daily_doc and rejects invalid calendar dates', async () => {
+    expect(GET_DAILY_DOC_TOOL.name).toBe('remnote_get_daily_doc');
+    const mockServer = new MockMCPServer();
+    const expected = {
+      date: '2026-12-21',
+      remId: 'daily-1',
+      title: 'December 21st, 2026',
+      headline: 'December 21st, 2026',
+      remType: 'dailyDocument',
+    };
+    const sendRequest = vi.fn().mockResolvedValue(expected);
+    const mockWsServer = {
+      sendRequest,
+      isConnected: vi.fn().mockReturnValue(true),
+      getServerVersion: vi.fn().mockReturnValue('0.24.0'),
+      getBridgeVersion: vi.fn().mockReturnValue('0.24.0'),
+    };
+    registerAllTools(mockServer as never, mockWsServer as never, createMockLogger() as never);
+
+    const ok = (await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_get_daily_doc',
+        arguments: {
+          date: '2026-12-21',
+          depth: 1,
+          contentMode: 'none',
+          view: 'full',
+          timeoutMs: 45000,
+        },
+      },
+    })) as ToolSuccessResult;
+    expect(ok.isError).toBeUndefined();
+    expect(ok.structuredContent).toEqual(expected);
+    expect(sendRequest).toHaveBeenCalledWith(
+      'get_daily_doc',
+      {
+        date: '2026-12-21',
+        depth: 1,
+        contentMode: 'none',
+        view: 'full',
+        ancestorDepth: 0,
+        childLimit: 100,
+        maxContentLength: 100000,
+        includeMediaMetadata: false,
+      },
+      45000
+    );
+
+    sendRequest.mockClear();
+    for (const date of ['2026/12/21', '2026-02-30', '   ']) {
+      const bad = (await mockServer.callHandler(CallToolRequestSchema, {
+        params: { name: 'remnote_get_daily_doc', arguments: { date } },
+      })) as { isError?: boolean };
+      expect(bad.isError).toBe(true);
+    }
+    expect(sendRequest).not.toHaveBeenCalled();
   });
 });

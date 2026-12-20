@@ -236,6 +236,29 @@ remnote-cli read abc123def --content-mode none --depth 2 --child-limit 30 --max-
 remnote-cli read abc123def --content-mode structured --depth 2 --child-limit 30
 ```
 
+## get-daily-doc
+
+Read today's daily document or a specific calendar date (`YYYY-MM-DD`). Note that passing `--date` for a missing date
+creates that daily document per RemNote SDK `getDailyDoc`. Supports the same rendering options as `read`.
+
+```bash
+remnote-cli get-daily-doc
+remnote-cli get-daily-doc --date 2026-12-21 --content-mode structured --depth 1 --view standard
+remnote-cli get-daily-doc --content-mode none --view full --text
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--date <YYYY-MM-DD>` | today | Calendar date to read |
+| `-d, --depth <n>` | `5` | Depth of child hierarchy to render |
+| `--content-mode <mode>` | `markdown` | `markdown`, `none`, or `structured` |
+| `--view <view>` | `standard` | `compact`, `standard`, or `full` |
+| `--ancestor-depth <n>` | none | Number of parent Rems to include |
+| `--child-limit <n>` | `100` | Maximum children per level |
+| `--max-content-length <n>` | `100000` | Maximum content character length |
+| `--include-media-metadata` | false | Include ordered root image metadata |
+| `--timeout-ms <ms>` | server default | Per-call bridge wait timeout in ms |
+
 ## get-media
 
 Save one RemNote-managed image to a local file:
@@ -463,9 +486,10 @@ remnote-cli create-mcq \
 | `--correct-index <n>` | none | 0-based index of the correct `--option` (mutually exclusive with `--correct-text`) |
 | `--correct-text <text>` | none | Exact text of the correct `--option` |
 | `--parent-id <id>` | none | Parent Rem ID (default parent in `--file` mode when item omits `parentRemId`) |
+| `--tag-ids <tagRemIds...>` | none | Exact tag Rem IDs to apply to the question Rem in single mode (in `--file` mode, set `tagRemIds` per item) |
 | `--explanation <text>` | none | Extra Card Detail child under the question |
 | `--front-card-hint <text>` | none | Optional hint pill shown on the MC card during practice |
-| `--file <path>` | none | Bulk JSON array file (`-` for stdin) of `{ question, options, correctOption, parentRemId?, explanation?, frontCardHint?, timeoutMs? }`; sequential, reports `created` and `failures` without aborting |
+| `--file <path>` | none | Bulk JSON array file (`-` for stdin) of `{ question, options, correctOption, parentRemId?, tagRemIds?, explanation?, frontCardHint?, timeoutMs? }`; sequential, reports `created` and `failures` without aborting |
 | `--dry-run` | false | With `--file`, validate every item locally against the MCQ schema without calling the bridge or creating Rems |
 | `--timeout-ms <ms>` | server default | Per-call bridge wait timeout in ms |
 
@@ -502,6 +526,26 @@ remnote-cli create-table-row <table-rem-id> --title "Row Two" --values-file valu
 | `--parent-id <id>`       | none    | Optional parent Rem ID for the row                       |
 | `--values-json <json>`   | none    | Initial property values JSON keyed by property Rem ID    |
 | `--values-file <path>`   | none    | Read initial property values JSON from a file (`-` stdin) |
+
+## create-table-rows
+
+Bulk-create Advanced Table rows sequentially from a JSON array file (`-` for stdin) via `create_table_row`, continuing
+past per-item failures without aborting. Each object accepts `{ title, tableRemId?, parentRemId?, values?, timeoutMs? }`;
+when `tableRemId` is omitted, the positional `<table-rem-id>` is used.
+
+```bash
+remnote-cli create-table-rows <table-rem-id> --file rows.json --dry-run
+remnote-cli create-table-rows <table-rem-id> --file rows.json --parent-id <parent-rem-id> --timeout-ms 90000
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--file <path>` | required | JSON array file of row objects (`-` for stdin) |
+| `--dry-run` | false | Validate every row locally against `CreateTableRowSchema` without calling the bridge |
+| `--parent-id <id>` | none | Default parent Rem ID when an item omits `parentRemId` |
+| `--timeout-ms <ms>` | server default | Default per-call bridge wait timeout in ms |
+
+Exit code is `0` when all items succeed (or pass `--dry-run`) and `1` when any item is invalid or fails.
 
 ## manage-portal
 
@@ -778,10 +822,13 @@ Behavior rules:
   - `acceptReplaceOperation`
   - `acceptDeleteOperation`
   - `powerupRemIds`
+  - `queueDepth`, `inFlightAction`, `inFlightMs` (bridge FIFO queue health)
 - In text mode, output includes:
   - bridge connection status
   - plugin version when provided
   - CLI version when provided
+  - `Gates:` and `Powerups:` lines when provided
+  - `Queue: idle` or `Queue: depth=<n> inFlight=<action> (<ms>ms)` when `queueDepth` is reported
   - compatibility warning (`version_warning`) when provided
 - Returns exit code `2` when the MCP server is unreachable.
 

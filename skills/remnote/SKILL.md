@@ -63,7 +63,7 @@ If any precondition is missing, stop and fix setup first.
 
 ## Read-First Safety Policy
 
-- Default to read-only flows: `status`, `search`, `search-by-tag`, `read`, `read-table`.
+- Default to read-only flows: `status`, `search`, `search-by-tag`, `read`, `get-daily-doc`, `read-table`.
 - Do not run mutating commands by default.
 - For writes (`create`, `update`, `set-document-status`, `set-rem-features`, `insert-children`, `replace-children`,
   `update-tags`, `set-property`, `journal`, `delete-note`), require the exact phrase `confirm write` from the user in
@@ -144,6 +144,8 @@ child lines under a card become card hints; paste mode does not interpret those 
 - Search notes: `remnote-cli search "query"` (use `--parent-id <parent-rem-id>` to scope search within a Rem's subtree)
 - Search by exact tag Rem ID: `remnote-cli search-by-tag --tag-id <tag-rem-id>`
 - Read note by Rem ID: `remnote-cli read <rem-id>`
+- Read today's daily document (or a specific date; passing `--date` creates the doc if missing per SDK `getDailyDoc`):
+  `remnote-cli get-daily-doc` / `remnote-cli get-daily-doc --date 2026-12-21 --content-mode structured --depth 1`
 - Discover embedded image IDs: `remnote-cli read <rem-id> --include-media-metadata`
 - Save a managed image: `remnote-cli get-media <rem-id> --field <text|backText> --media-id <media-id> --output <path>`
 - Read Advanced Table by title or Rem ID:
@@ -213,8 +215,9 @@ child lines under a card become card hints; paste mode does not interpret those 
   - `remnote-cli set-rem-features <rem-id> --extra-card-detail --todo-status finished --text`
   - `remnote-cli set-rem-features <rem-id> --quote --code-language typescript --text`
   - Clear with `--no-extra-card-detail`, `--todo-status clear`, `--clear-code`, `--clear-template`.
-  - Native MCQ (one call, preferred): `remnote-cli create-mcq --question "Q?" --option "A" --option "B" --rationale "1:Why B" --correct-index 1 --explanation "Mnemonic" --front-card-hint "Hint" --parent-id <id>`
+  - Native MCQ (one call, preferred): `remnote-cli create-mcq --question "Q?" --option "A" --option "B" --rationale "1:Why B" --correct-index 1 --tag-ids <tag-rem-id> --explanation "Mnemonic" --front-card-hint "Hint" --parent-id <id>`
     (places the correct option first because SDK 0.0.46 has no correct-answer setter; options shuffle in practice;
+    `--tag-ids` tags the question atomically and routes built-in powerups via `addPowerup`;
     `--front-card-hint` renders as a lightbulb hint pill on the MC card, while `backCardHint` is unsupported on
     forward-only MC cards). Bulk mode: `remnote-cli create-mcq --file questions.json --parent-id <id>` runs
     sequentially and reports created IDs plus per-item failures without aborting the batch; add `--dry-run` to validate
@@ -232,6 +235,7 @@ child lines under a card become card hints; paste mode does not interpret those 
     (column types are applied only if the SDK exposes a setter; otherwise `typeApplied=false` with `typeNote` — set
     non-text types in RemNote's table UI)
   - Add row: `remnote-cli create-table-row <table-rem-id> --title "Row One" --values-json '{"<property-rem-id>":{"kind":"text","text":"Active"}}' --text`
+  - Bulk-add rows: `remnote-cli create-table-rows <table-rem-id> --file rows.json [--dry-run] [--parent-id <id>] [--timeout-ms <ms>]` (validates locally in `--dry-run`, otherwise creates sequentially and reports `created`/`failures` without aborting)
   - Portal: `remnote-cli manage-portal --operation create --title "Reading" --text` (then `--operation add --portal-id <id> --rem-id <id>`, or `--operation read --portal-id <id>`)
   - External link Rem: `remnote-cli create-link-rem https://example.com --title "Example" --text`
 - Rich text, sizing, headings, and sources:

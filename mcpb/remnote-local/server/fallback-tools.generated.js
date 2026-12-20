@@ -228,6 +228,59 @@ export const FALLBACK_TOOLS = [
     },
   },
   {
+    name: 'remnote_get_daily_doc',
+    description:
+      "Read today's daily document (via getTodaysDoc when available) or a specific validated calendar date (YYYY-MM-DD; creates the daily document if missing per SDK getDailyDoc). Accepts the same rendering options as remnote_read_note (except remId) and returns { date, ...readResult }.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: {
+          type: 'string',
+          description:
+            'Optional calendar date in YYYY-MM-DD format (creates the daily document if missing per SDK getDailyDoc); omit to read today',
+        },
+        depth: {
+          type: 'number',
+          description: 'Depth of child hierarchy to render (0-10, default: 5)',
+        },
+        contentMode: {
+          type: 'string',
+          enum: ['none', 'markdown', 'structured'],
+          description:
+            'Content rendering mode: "markdown" renders child subtree (default), "structured" returns nested child objects with remIds, "none" omits content',
+        },
+        view: {
+          type: 'string',
+          enum: ['compact', 'standard', 'full'],
+          description: 'Output detail level: compact, standard, or full',
+        },
+        ancestorDepth: {
+          type: 'number',
+          description: 'Number of parent Rems to include, direct parent first (0-20, default: 0)',
+        },
+        childLimit: {
+          type: 'number',
+          description: 'Maximum children per level (1-500, default: 100)',
+        },
+        maxContentLength: {
+          type: 'number',
+          description: 'Maximum character length for rendered content (default: 100000)',
+        },
+        includeMediaMetadata: {
+          type: 'boolean',
+          description:
+            'Include ordered image metadata from the root Rem text and backText fields (default: false)',
+        },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Per-call bridge wait timeout in milliseconds (default: writes 60000, reads 30000, max: 180000). A timed-out write may still complete in RemNote; verify current state before retrying.',
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'remnote_get_media',
     description:
       'Retrieve a RemNote-managed local image as MCP-native image content. First call remnote_read_note with includeMediaMetadata=true, then pass the returned remId, field, and mediaId. External URL retrieval is not supported.',
@@ -1051,6 +1104,14 @@ export const FALLBACK_TOOLS = [
         parentRemId: {
           type: 'string',
           description: 'Optional parent Rem ID for the question',
+        },
+        tagRemIds: {
+          type: 'array',
+          items: {
+            type: 'string',
+          },
+          description:
+            'Optional exact tag Rem IDs to apply to the question Rem atomically (built-in powerup IDs route through addPowerup)',
         },
         explanation: {
           type: 'string',
