@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.24.1] - 2026-12-21
+
+### Changed
+
+- Clarify in `remnote_create_multiple_choice` schema/tool descriptions, `remnote-cli create-mcq --tag-ids` help,
+  `remnote_get_playbook` (`1.18.0` -> `1.19.0`), `skills/remnote/SKILL.md`, and tool/CLI guides that slotted built-in
+  powerups (`t`, `cd`, `at`) passed via `tagRemIds` attach without setting their slot value (use
+  `remnote_set_rem_features` / `set-rem-features` to populate `todoStatus`, `codeLanguage`, or `templateRemId`).
+- Server-local patch release; remains compatible with bridge `0.24.0` (matching `0.24.x` minor line).
+
 ## [0.24.0] - 2026-12-21
 
 ### Added

@@ -136,7 +136,10 @@ export function registerCreateMcqCommand(program: Command): void {
     })
     .option('--correct-text <text>', 'Exact text of the correct --option', validate)
     .option('--parent-id <id>', 'Parent Rem ID (default parent for items in --file mode)', validate)
-    .option('--tag-ids <tagRemIds...>', 'Exact tag Rem IDs to apply to the question Rem')
+    .option(
+      '--tag-ids <tagRemIds...>',
+      'Exact tag Rem IDs to apply to the question Rem (slotted powerups t/cd/at attach without setting their slot value; use set-rem-features for those)'
+    )
     .option('--explanation <text>', 'Extra Card Detail explanation under the question', validate)
     .option(
       '--front-card-hint <text>',

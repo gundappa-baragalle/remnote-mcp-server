@@ -1111,7 +1111,7 @@ export const FALLBACK_TOOLS = [
             type: 'string',
           },
           description:
-            'Optional exact tag Rem IDs to apply to the question Rem atomically (built-in powerup IDs route through addPowerup)',
+            'Optional exact tag Rem IDs to apply to the question Rem atomically (built-in powerup IDs route through addPowerup; slotted powerups t/cd/at attach without setting their slot value — use remnote_set_rem_features to populate todoStatus/codeLanguage/templateRemId)',
         },
         explanation: {
           type: 'string',

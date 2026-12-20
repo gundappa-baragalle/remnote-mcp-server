@@ -765,7 +765,7 @@ export const CreateMultipleChoiceSchema = z
       .array(z.string().refine((v) => v.trim().length > 0, 'tagRemId must not be empty'))
       .optional()
       .describe(
-        'Optional exact tag Rem IDs to apply to the question Rem atomically (built-in powerup IDs route through addPowerup)'
+        'Optional exact tag Rem IDs to apply to the question Rem atomically (built-in powerup IDs route through addPowerup; slotted powerups t/cd/at attach without setting their slot value — use remnote_set_rem_features to populate todoStatus/codeLanguage/templateRemId)'
       ),
     explanation: z
       .string()
