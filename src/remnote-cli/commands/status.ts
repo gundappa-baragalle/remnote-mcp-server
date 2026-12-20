@@ -43,6 +43,17 @@ export function registerStatusCommand(program: Command): void {
                 lines.push(`Powerups: ${entries.join(' ')}`);
               }
             }
+            if (typeof r.queueDepth === 'number') {
+              if (r.queueDepth === 0 && typeof r.inFlightAction !== 'string') {
+                lines.push('Queue: idle');
+              } else {
+                const inFlightSuffix =
+                  typeof r.inFlightAction === 'string'
+                    ? ` inFlight=${r.inFlightAction}${typeof r.inFlightMs === 'number' ? ` (${r.inFlightMs}ms)` : ''}`
+                    : '';
+                lines.push(`Queue: depth=${r.queueDepth}${inFlightSuffix}`);
+              }
+            }
             if (r.version_warning) lines.push(`WARNING: ${r.version_warning}`);
             return lines.join('\n');
           })

@@ -7,7 +7,7 @@ import {
   registerSearchByTagCommand,
   registerSearchCommand,
 } from './commands/search.js';
-import { registerReadCommand } from './commands/read.js';
+import { registerGetDailyDocCommand, registerReadCommand } from './commands/read.js';
 import { registerUpdateCommand } from './commands/update.js';
 import {
   registerDeleteNoteCommand,
@@ -29,6 +29,7 @@ import {
   registerCreateLinkRemCommand,
   registerCreateTableCommand,
   registerCreateTableRowCommand,
+  registerCreateTableRowsCommand,
   registerManagePortalCommand,
   registerQueryCardsCommand,
   registerSetFontSizeCommand,
@@ -67,6 +68,7 @@ export function createProgram(version: string): Command {
   registerSearchByTagCommand(program);
   registerListChildrenCommand(program);
   registerReadCommand(program);
+  registerGetDailyDocCommand(program);
   registerGetMediaCommand(program);
   registerUpdateCommand(program);
   registerInsertChildrenCommand(program);
@@ -79,6 +81,7 @@ export function createProgram(version: string): Command {
   registerSetPropertyCommand(program);
   registerCreateTableCommand(program);
   registerCreateTableRowCommand(program);
+  registerCreateTableRowsCommand(program);
   registerCreateMcqCommand(program);
   registerManagePortalCommand(program);
   registerCreateLinkRemCommand(program);

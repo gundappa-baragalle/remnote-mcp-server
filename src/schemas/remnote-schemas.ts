@@ -179,6 +179,75 @@ export const ReadNoteSchema = z
   })
   .strict();
 
+export const GetDailyDocSchema = z
+  .object({
+    date: z
+      .string()
+      .transform((value) => value.trim())
+      .superRefine((value, ctx) => {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+        if (!match) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `date must be in YYYY-MM-DD format (got "${value}")`,
+          });
+          return;
+        }
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+        const parsed = new Date(year, month - 1, day, 12, 0, 0);
+        if (
+          parsed.getFullYear() !== year ||
+          parsed.getMonth() !== month - 1 ||
+          parsed.getDate() !== day
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `date must be a valid calendar date (got "${value}")`,
+          });
+        }
+      })
+      .optional()
+      .describe(
+        'Optional calendar date in YYYY-MM-DD format (creates the daily document if missing per SDK getDailyDoc); omit to read today'
+      ),
+    depth: z
+      .number()
+      .int()
+      .min(0)
+      .max(10)
+      .default(5)
+      .describe('Depth of child hierarchy to render'),
+    contentMode: ContentModeSchema.default('markdown').describe(
+      'Content rendering mode: "none" omits content, "markdown" renders child subtree, "structured" returns nested child objects with remIds'
+    ),
+    view: ViewSchema.default('standard').describe(
+      'Output detail level: compact, standard, or full'
+    ),
+    ancestorDepth: AncestorDepthSchema,
+    childLimit: z
+      .number()
+      .int()
+      .min(1)
+      .max(500)
+      .default(100)
+      .describe('Maximum children per level in rendered content'),
+    maxContentLength: z
+      .number()
+      .int()
+      .min(100)
+      .max(200000)
+      .default(100000)
+      .describe('Maximum character length for rendered content'),
+    includeMediaMetadata: z
+      .boolean()
+      .default(false)
+      .describe('Include ordered image metadata from the root Rem text and backText fields'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict();
+
 export const GetMediaSchema = z
   .object({
     remId: z.string().min(1).describe('Root Rem ID containing the image'),
@@ -692,6 +761,12 @@ export const CreateMultipleChoiceSchema = z
         '0-based index into options OR exact option text; placed first in RemNote (default correct answer)'
       ),
     parentRemId: z.string().min(1).optional().describe('Optional parent Rem ID for the question'),
+    tagRemIds: z
+      .array(z.string().refine((v) => v.trim().length > 0, 'tagRemId must not be empty'))
+      .optional()
+      .describe(
+        'Optional exact tag Rem IDs to apply to the question Rem atomically (built-in powerup IDs route through addPowerup)'
+      ),
     explanation: z
       .string()
       .refine((v) => v.trim().length > 0, 'explanation must not be empty')

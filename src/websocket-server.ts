@@ -47,6 +47,7 @@ export const READ_BRIDGE_ACTIONS = new Set([
   'search',
   'search_by_tag',
   'read_note',
+  'get_daily_doc',
   'list_children',
   'read_table',
   'get_media_locator',

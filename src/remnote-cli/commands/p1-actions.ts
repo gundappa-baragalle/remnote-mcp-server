@@ -1,9 +1,11 @@
 import { Command, InvalidArgumentError } from 'commander';
+import { readFile } from 'node:fs/promises';
 import { createCommandClient } from '../client/command-client.js';
 import { formatResult, formatError, type OutputFormat } from '../output/formatter.js';
 import { EXIT } from '../config.js';
 import { resolveOptionalInlineOrFileContent } from './content-input.js';
 import { validateNotFlag } from './arg-utils.js';
+import { CreateTableRowSchema } from '../../schemas/remnote-schemas.js';
 
 function parsePositiveNumber(value: string, label: string): number {
   const parsed = Number(value);
@@ -158,6 +160,217 @@ export function registerCreateTableRowCommand(program: Command): void {
             return `Created table row: ${r.title ?? opts.title} (${r.remId ?? '?'}) in table ${r.tableRemId ?? tableRemId}; properties=${(r.propertyIds ?? []).join(', ') || 'none'}`;
           })
         );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(formatError(message, format));
+        process.exit(EXIT.ERROR);
+      } finally {
+        await client.close();
+      }
+    });
+}
+
+async function readStdinText(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function parsePositiveInt(value: string, label: string): number {
+  if (!/^\d+$/.test(value)) {
+    throw new InvalidArgumentError(`${label} must be a positive integer.`);
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw new InvalidArgumentError(`${label} must be a positive integer.`);
+  }
+  return parsed;
+}
+
+export function registerCreateTableRowsCommand(program: Command): void {
+  const subprogram = program.command('create-table-rows <table-rem-id>');
+  const validate = (val: string) => validateNotFlag(val, subprogram);
+
+  subprogram
+    .description('Bulk-create table rows sequentially from a JSON array file ("-" for stdin)')
+    .requiredOption('--file <path>', 'JSON array file of row objects ("-" for stdin)', validate)
+    .option(
+      '--dry-run',
+      'Validate every row locally against CreateTableRowSchema without calling the bridge'
+    )
+    .option('--parent-id <id>', 'Default parent Rem ID for items that omit parentRemId', validate)
+    .option(
+      '--timeout-ms <ms>',
+      'Default per-call bridge wait timeout in milliseconds',
+      (value: string) => {
+        validate(value);
+        return parsePositiveInt(value, '--timeout-ms');
+      }
+    )
+    .action(async (tableRemId: string, opts) => {
+      const globalOpts = program.opts();
+      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+      const client = createCommandClient(program);
+
+      try {
+        const raw =
+          opts.file === '-' ? await readStdinText() : await readFile(opts.file as string, 'utf8');
+        let parsedJson: unknown;
+        try {
+          parsedJson = JSON.parse(raw) as unknown;
+        } catch (error) {
+          throw new Error(
+            `--file JSON is invalid: ${error instanceof Error ? error.message : String(error)}`,
+            { cause: error }
+          );
+        }
+        if (!Array.isArray(parsedJson)) {
+          throw new Error('--file JSON must be an array of table row objects.');
+        }
+
+        if (opts.dryRun) {
+          const items: Array<{ index: number; title?: string; valid: boolean; error?: string }> =
+            [];
+          let validCount = 0;
+          for (let index = 0; index < parsedJson.length; index += 1) {
+            const rawItem = parsedJson[index];
+            if (!isPlainObject(rawItem)) {
+              items.push({
+                index,
+                valid: false,
+                error: 'Item must be a JSON object with title (and optional values/parentRemId).',
+              });
+              continue;
+            }
+            const candidate: Record<string, unknown> = { ...rawItem };
+            if (candidate.tableRemId === undefined) candidate.tableRemId = tableRemId;
+            if (candidate.parentRemId === undefined && opts.parentId !== undefined) {
+              candidate.parentRemId = opts.parentId;
+            }
+            if (candidate.timeoutMs === undefined && opts.timeoutMs !== undefined) {
+              candidate.timeoutMs = opts.timeoutMs;
+            }
+            const parsed = CreateTableRowSchema.safeParse(candidate);
+            if (parsed.success) {
+              validCount += 1;
+              items.push({ index, title: parsed.data.title, valid: true });
+            } else {
+              const detail = parsed.error.issues
+                .map((issue) =>
+                  issue.path.length > 0
+                    ? `${issue.path.join('.')}: ${issue.message}`
+                    : issue.message
+                )
+                .join('; ');
+              items.push({
+                index,
+                ...(typeof rawItem.title === 'string' ? { title: rawItem.title } : {}),
+                valid: false,
+                error: detail,
+              });
+            }
+          }
+          const dryRunResult = {
+            dryRun: true as const,
+            tableRemId,
+            total: parsedJson.length,
+            valid: validCount,
+            invalid: parsedJson.length - validCount,
+            items,
+          };
+          console.log(
+            formatResult(dryRunResult, format, (data) => {
+              const r = data as typeof dryRunResult;
+              const lines = [
+                `Dry run table rows (${r.tableRemId}): ${r.valid}/${r.total} valid, ${r.invalid} invalid (no Rems created)`,
+              ];
+              for (const item of r.items) {
+                lines.push(
+                  item.valid
+                    ? `  [${item.index}] VALID${item.title ? ` (${item.title})` : ''}`
+                    : `  [${item.index}] INVALID${item.title ? ` (${item.title})` : ''}: ${item.error}`
+                );
+              }
+              return lines.join('\n');
+            })
+          );
+          if (dryRunResult.invalid > 0) {
+            process.exitCode = EXIT.ERROR;
+          }
+          return;
+        }
+
+        const created: Array<{
+          index: number;
+          remId?: string;
+          title?: string;
+          tableRemId?: string;
+          propertyIds?: string[];
+        }> = [];
+        const failures: Array<{ index: number; title?: string; error: string }> = [];
+
+        for (let index = 0; index < parsedJson.length; index += 1) {
+          const rawItem = parsedJson[index];
+          if (!isPlainObject(rawItem)) {
+            failures.push({
+              index,
+              error: 'Item must be a JSON object with title (and optional values/parentRemId).',
+            });
+            continue;
+          }
+          const payload: Record<string, unknown> = { ...rawItem };
+          if (payload.tableRemId === undefined) payload.tableRemId = tableRemId;
+          if (payload.parentRemId === undefined && opts.parentId !== undefined) {
+            payload.parentRemId = opts.parentId;
+          }
+          if (payload.timeoutMs === undefined && opts.timeoutMs !== undefined) {
+            payload.timeoutMs = opts.timeoutMs;
+          }
+          try {
+            const res = (await client.execute('create_table_row', payload)) as Record<
+              string,
+              unknown
+            >;
+            created.push({ index, ...res });
+          } catch (error) {
+            failures.push({
+              index,
+              ...(typeof rawItem.title === 'string' ? { title: rawItem.title } : {}),
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
+        }
+
+        const bulkResult = {
+          tableRemId,
+          total: parsedJson.length,
+          succeeded: created.length,
+          failed: failures.length,
+          created,
+          failures,
+        };
+        console.log(
+          formatResult(bulkResult, format, (data) => {
+            const r = data as typeof bulkResult;
+            const lines = [
+              `Bulk table rows (${r.tableRemId}): ${r.succeeded}/${r.total} created, ${r.failed} failed`,
+            ];
+            for (const item of r.created) {
+              lines.push(`  [${item.index}] CREATED ${item.remId ?? '?'} (${item.title ?? ''})`);
+            }
+            for (const fail of r.failures) {
+              lines.push(
+                `  [${fail.index}] FAILED${fail.title ? ` (${fail.title})` : ''}: ${fail.error}`
+              );
+            }
+            return lines.join('\n');
+          })
+        );
+        if (failures.length > 0) {
+          process.exitCode = EXIT.ERROR;
+        }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         console.error(formatError(message, format));

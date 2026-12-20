@@ -395,6 +395,24 @@ instead of markdown `content`. Leaf nodes omit `children` rather than returning 
 - Use `depth: 4-10` for deep nested structures
 - Higher depth may be slower for large hierarchies
 
+## remnote_get_daily_doc
+
+Read today's daily document (via `getTodaysDoc` when available) or a specific validated calendar date (`YYYY-MM-DD`).
+When `date` is provided and does not yet exist, RemNote SDK `getDailyDoc` creates the daily document. Accepts the same
+rendering parameters as `remnote_read_note` (except `remId`), plus optional `date`, and returns `{ date, ...readResult }`.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `date` | string | No | Calendar date in `YYYY-MM-DD` format (omit for today) |
+| `depth` | number | No | Child hierarchy depth (0–10, default `5`) |
+| `contentMode` | string | No | `"none"`, `"markdown"` (default), or `"structured"` |
+| `view` | string | No | `"compact"`, `"standard"` (default), or `"full"` |
+| `ancestorDepth` | number | No | Parent-first ancestors (0–20, default `0`) |
+| `childLimit` | number | No | Maximum children per level (1–500, default `100`) |
+| `maxContentLength` | number | No | Maximum rendered content length (default `100000`) |
+| `includeMediaMetadata` | boolean | No | Include root image metadata (default `false`) |
+| `timeoutMs` | number | No | Per-call bridge wait timeout in ms (default `30000`, max `180000`) |
+
 ## remnote_get_media
 
 Retrieve one RemNote-managed PNG, JPEG, GIF, or WebP image as MCP-native image content. External URLs are deliberately
@@ -588,11 +606,12 @@ are forward-only and never render `card-hint-front`.
 | `options` | `{ text, rationale? }[]` | Yes | At least 2 options with unique trimmed `text`; `rationale` creates an Extra Card Detail child under that option |
 | `correctOption` | integer \| string | Yes | 0-based index into `options` OR exact trimmed option text; placed first in editor order |
 | `parentRemId` | string | No | Optional parent Rem ID for the question |
+| `tagRemIds` | string[] | No | Optional exact tag Rem IDs to apply to the question Rem atomically (validated before creating; built-in powerups route via `addPowerup`) |
 | `explanation` | string | No | Optional Extra Card Detail child under the question |
 | `frontCardHint` | string | No | Optional hint rendered as a lightbulb pill on the MC card during practice |
 | `timeoutMs` | number | No | Per-call bridge wait timeout in ms (default `60000`, max `180000`) |
 
-Returns `{ questionRemId, title, optionRemIds, correctOptionId, correctOptionText, frontCardHint? }`, where
+Returns `{ questionRemId, title, optionRemIds, correctOptionId, correctOptionText, tagRemIds?, frontCardHint? }`, where
 `optionRemIds` is in editor order (`optionRemIds[0] === correctOptionId`).
 
 ## remnote_create_table
@@ -1066,8 +1085,10 @@ Returns connection health and write-policy settings:
     "x": "<Extra Card Detail powerup Rem ID>",
     "t": "<Todo powerup Rem ID>",
     "cd": "<Code powerup Rem ID>",
-    "at": "<Applied Templates powerup Rem ID>"
+    "at": "<Applied Templates powerup Rem ID>",
+    "mc": "<Multiple Choice powerup Rem ID>"
   },
+  "queueDepth": 0,
   "statistics": {
     "requestsSent": 142,
     "responsesReceived": 141,
@@ -1089,6 +1110,7 @@ Returns connection health and write-policy settings:
 
 - Use this to verify your setup after installation
 - Call once per session before normal operations (recommended)
+- When bridge actions are executing, `queueDepth` reports queued + active actions and `inFlightAction` / `inFlightMs` identify the active action (`remnote_status` bypasses the FIFO queue)
 - Check after configuration changes
 - Check before write operations when safety settings matter
 - Useful for debugging connection and compatibility issues

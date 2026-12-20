@@ -136,6 +136,7 @@ export function registerCreateMcqCommand(program: Command): void {
     })
     .option('--correct-text <text>', 'Exact text of the correct --option', validate)
     .option('--parent-id <id>', 'Parent Rem ID (default parent for items in --file mode)', validate)
+    .option('--tag-ids <tagRemIds...>', 'Exact tag Rem IDs to apply to the question Rem')
     .option('--explanation <text>', 'Extra Card Detail explanation under the question', validate)
     .option(
       '--front-card-hint <text>',
@@ -176,11 +177,12 @@ export function registerCreateMcqCommand(program: Command): void {
             (opts.rationale as string[]).length > 0 ||
             opts.correctIndex !== undefined ||
             opts.correctText !== undefined ||
+            (Array.isArray(opts.tagIds) && opts.tagIds.length > 0) ||
             opts.explanation !== undefined ||
             opts.frontCardHint !== undefined
           ) {
             throw new Error(
-              'Do not mix --file with --question, --option, --rationale, --correct-index, --correct-text, --explanation, or --front-card-hint.'
+              'Do not mix --file with --question, --option, --rationale, --correct-index, --correct-text, --tag-ids, --explanation, or --front-card-hint.'
             );
           }
 
@@ -355,6 +357,7 @@ export function registerCreateMcqCommand(program: Command): void {
           correctOption: opts.correctIndex !== undefined ? opts.correctIndex : opts.correctText,
         };
         if (opts.parentId !== undefined) payload.parentRemId = opts.parentId;
+        if (Array.isArray(opts.tagIds) && opts.tagIds.length > 0) payload.tagRemIds = opts.tagIds;
         if (opts.explanation !== undefined) payload.explanation = opts.explanation;
         if (opts.frontCardHint !== undefined) payload.frontCardHint = opts.frontCardHint;
         if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;

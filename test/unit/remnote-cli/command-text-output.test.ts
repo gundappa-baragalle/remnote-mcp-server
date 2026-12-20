@@ -293,4 +293,39 @@ describe('command text output', () => {
     expect(plan.output).toContain('steps=2/4');
     plan.executeSpy.mockRestore();
   });
+
+  it('formats queue health in status --text output (idle and busy)', async () => {
+    const idle = await runTextCommand(['status'], {
+      connected: true,
+      pluginVersion: '0.24.0',
+      cliVersion: '0.24.0',
+      queueDepth: 0,
+    });
+    expect(idle.output).toContain('Queue: idle');
+    idle.executeSpy.mockRestore();
+
+    const busy = await runTextCommand(['status'], {
+      connected: true,
+      pluginVersion: '0.24.0',
+      cliVersion: '0.24.0',
+      queueDepth: 2,
+      inFlightAction: 'create_multiple_choice',
+      inFlightMs: 1450,
+    });
+    expect(busy.output).toContain('Queue: depth=2 inFlight=create_multiple_choice (1450ms)');
+    busy.executeSpy.mockRestore();
+  });
+
+  it('formats Date line in get-daily-doc --text output', async () => {
+    const { output, executeSpy } = await runTextCommand(['get-daily-doc'], {
+      date: '2026-12-21',
+      remId: 'daily-1',
+      title: 'December 21st, 2026',
+      remType: 'dailyDocument',
+    });
+    expect(output).toContain('Date: 2026-12-21');
+    expect(output).toContain('Title: December 21st, 2026');
+    expect(output).toContain('ID: daily-1');
+    executeSpy.mockRestore();
+  });
 });

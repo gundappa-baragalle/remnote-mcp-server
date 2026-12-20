@@ -1535,4 +1535,192 @@ describe('command bridge action mapping', () => {
       logSpy.mockRestore();
     }
   });
+
+  it('maps get-daily-doc options to get_daily_doc', async () => {
+    const spy = await runCommand([
+      'get-daily-doc',
+      '--date',
+      '2026-12-21',
+      '--depth',
+      '2',
+      '--content-mode',
+      'structured',
+      '--view',
+      'full',
+      '--ancestor-depth',
+      '1',
+      '--child-limit',
+      '25',
+      '--max-content-length',
+      '5000',
+      '--include-media-metadata',
+      '--timeout-ms',
+      '45000',
+    ]);
+    expect(spy).toHaveBeenCalledWith('get_daily_doc', {
+      date: '2026-12-21',
+      depth: 2,
+      contentMode: 'structured',
+      view: 'full',
+      ancestorDepth: 1,
+      childLimit: 25,
+      maxContentLength: 5000,
+      includeMediaMetadata: true,
+      timeoutMs: 45000,
+    });
+    spy.mockRestore();
+  });
+
+  it('maps create-mcq --tag-ids to tagRemIds in single mode', async () => {
+    const spy = await runCommand([
+      'create-mcq',
+      '--question',
+      'Tagged Q?',
+      '--option',
+      'Yes',
+      '--option',
+      'No',
+      '--correct-index',
+      '0',
+      '--tag-ids',
+      'tag-a',
+      'tag-b',
+    ]);
+    expect(spy).toHaveBeenCalledWith('create_multiple_choice', {
+      question: 'Tagged Q?',
+      options: [{ text: 'Yes' }, { text: 'No' }],
+      correctOption: 0,
+      tagRemIds: ['tag-a', 'tag-b'],
+    });
+    spy.mockRestore();
+  });
+
+  it('validates create-table-rows --file --dry-run locally without calling execute', async () => {
+    const filePath = await createTempContentFile(
+      JSON.stringify([
+        { title: 'Valid Row', values: { col1: { kind: 'text', text: 'Ok' } } },
+        { title: '' },
+        { title: 'Bad Value', values: { col1: { kind: 'nope' } } },
+      ])
+    );
+
+    const executeSpy = vi.spyOn(McpServerClient.prototype, 'execute');
+    const logs: string[] = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((msg) => {
+      logs.push(String(msg));
+    });
+    const previousExitCode = process.exitCode;
+    process.exitCode = undefined;
+
+    try {
+      const program = createProgram('0.1.0-test');
+      await program.parseAsync(
+        ['node', 'remnote-cli', 'create-table-rows', 'tbl-1', '--file', filePath, '--dry-run'],
+        { from: 'node' }
+      );
+
+      expect(executeSpy).not.toHaveBeenCalled();
+      const parsed = JSON.parse(logs.join('\n')) as {
+        dryRun: boolean;
+        tableRemId: string;
+        total: number;
+        valid: number;
+        invalid: number;
+        items: Array<{ index: number; valid: boolean }>;
+      };
+      expect(parsed.dryRun).toBe(true);
+      expect(parsed.tableRemId).toBe('tbl-1');
+      expect(parsed.total).toBe(3);
+      expect(parsed.valid).toBe(1);
+      expect(parsed.invalid).toBe(2);
+      expect(parsed.items.map((i) => i.valid)).toEqual([true, false, false]);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = previousExitCode;
+      executeSpy.mockRestore();
+      logSpy.mockRestore();
+    }
+  });
+
+  it('runs create-table-rows --file sequentially and continues past per-item failures', async () => {
+    const filePath = await createTempContentFile(
+      JSON.stringify([
+        { title: 'Row 1', values: { col1: { kind: 'text', text: 'First' } } },
+        { title: 'Bad Row', values: { missingProp: { kind: 'text', text: 'Oops' } } },
+        { title: 'Row 3', parentRemId: 'custom-parent' },
+      ])
+    );
+
+    const calls: Array<{ action: string; payload: Record<string, unknown> }> = [];
+    const executeSpy = vi
+      .spyOn(McpServerClient.prototype, 'execute')
+      .mockImplementation(async (action, payload) => {
+        calls.push({ action, payload });
+        if (payload.title === 'Bad Row') {
+          throw new Error('Property missingProp does not belong to table tbl-1');
+        }
+        return {
+          remId: `row-${String(payload.title)}`,
+          title: String(payload.title),
+          tableRemId: String(payload.tableRemId),
+          propertyIds: [],
+        };
+      });
+    const logs: string[] = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((msg) => {
+      logs.push(String(msg));
+    });
+    const previousExitCode = process.exitCode;
+    process.exitCode = undefined;
+
+    try {
+      const program = createProgram('0.1.0-test');
+      await program.parseAsync(
+        [
+          'node',
+          'remnote-cli',
+          'create-table-rows',
+          'tbl-1',
+          '--file',
+          filePath,
+          '--parent-id',
+          'default-parent',
+          '--timeout-ms',
+          '90000',
+        ],
+        { from: 'node' }
+      );
+
+      expect(calls).toHaveLength(3);
+      expect(calls[0].action).toBe('create_table_row');
+      expect(calls[0].payload.tableRemId).toBe('tbl-1');
+      expect(calls[0].payload.parentRemId).toBe('default-parent');
+      expect(calls[0].payload.timeoutMs).toBe(90000);
+      expect(calls[2].payload.parentRemId).toBe('custom-parent');
+
+      const parsed = JSON.parse(logs.join('\n')) as {
+        total: number;
+        succeeded: number;
+        failed: number;
+        created: Array<{ index: number }>;
+        failures: Array<{ index: number; title?: string; error: string }>;
+      };
+      expect(parsed.total).toBe(3);
+      expect(parsed.succeeded).toBe(2);
+      expect(parsed.failed).toBe(1);
+      expect(parsed.created.map((c) => c.index)).toEqual([0, 2]);
+      expect(parsed.failures).toEqual([
+        {
+          index: 1,
+          title: 'Bad Row',
+          error: 'Property missingProp does not belong to table tbl-1',
+        },
+      ]);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = previousExitCode;
+      executeSpy.mockRestore();
+      logSpy.mockRestore();
+    }
+  });
 });

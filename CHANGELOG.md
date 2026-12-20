@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.24.0] - 2026-12-21
+
+### Added
+
+- Add `remnote_get_daily_doc` MCP tool (tool #34; bridge action `get_daily_doc`, 30 s read timeout) and CLI command
+  `remnote-cli get-daily-doc [--date YYYY-MM-DD]` to read today's daily document or a validated calendar date (note:
+  SDK `getDailyDoc` creates the daily document if a requested date does not yet exist). Reuses `read_note` rendering
+  options and output schema plus `date`.
+- Support optional `tagRemIds` on `remnote_create_multiple_choice` and `--tag-ids <ids...>` on
+  `remnote-cli create-mcq` (disallowed with `--file`, where individual JSON items carry `tagRemIds` directly) to tag
+  MCQs atomically during creation; built-in powerup IDs route through `addPowerup`.
+- Add bulk CLI command `remnote-cli create-table-rows <table-rem-id> --file <path> [--dry-run] [--parent-id <id>]
+  [--timeout-ms <ms>]` (mirroring `create-mcq --file --dry-run`; zero breaking change to `create-table-row`).
+  Validates rows locally against `CreateTableRowSchema` in `--dry-run`, or sends sequential `create_table_row` calls
+  continuing past per-item failures without aborting; exits `1` if any item is invalid/failed.
+- Surface bridge FIFO queue health (`queueDepth`, optional `inFlightAction`, optional `inFlightMs`) in
+  `remnote_status` output schema and `remnote-cli status --text` (`Queue: idle` or `Queue: depth=<n> inFlight=...`).
+- Bump `remnote_get_playbook` to `1.18.0`, regenerate MCPB metadata, and update `AGENTS.md`, `skills/remnote/SKILL.md`,
+  `docs/guides/tools-reference.md`, and `docs/guides/remnote-cli-command-reference.md`.
+
 ## [0.23.1] - 2026-12-20
 
 ### Added
