@@ -486,7 +486,7 @@ remnote-cli create-mcq \
 | `--correct-index <n>` | none | 0-based index of the correct `--option` (mutually exclusive with `--correct-text`) |
 | `--correct-text <text>` | none | Exact text of the correct `--option` |
 | `--parent-id <id>` | none | Parent Rem ID (default parent in `--file` mode when item omits `parentRemId`) |
-| `--tag-ids <tagRemIds...>` | none | Exact tag Rem IDs to apply to the question Rem in single mode (in `--file` mode, set `tagRemIds` per item) |
+| `--tag-ids <tagRemIds...>` | none | Exact tag Rem IDs to apply to the question Rem in single mode (in `--file` mode, set `tagRemIds` per item; slotted powerups `t`/`cd`/`at` attach without setting their slot value — use `set-rem-features` for `todoStatus`/`codeLanguage`/`templateRemId`) |
 | `--explanation <text>` | none | Extra Card Detail child under the question |
 | `--front-card-hint <text>` | none | Optional hint pill shown on the MC card during practice |
 | `--file <path>` | none | Bulk JSON array file (`-` for stdin) of `{ question, options, correctOption, parentRemId?, tagRemIds?, explanation?, frontCardHint?, timeoutMs? }`; sequential, reports `created` and `failures` without aborting |

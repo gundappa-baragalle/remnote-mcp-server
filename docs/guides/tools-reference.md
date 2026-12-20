@@ -606,7 +606,7 @@ are forward-only and never render `card-hint-front`.
 | `options` | `{ text, rationale? }[]` | Yes | At least 2 options with unique trimmed `text`; `rationale` creates an Extra Card Detail child under that option |
 | `correctOption` | integer \| string | Yes | 0-based index into `options` OR exact trimmed option text; placed first in editor order |
 | `parentRemId` | string | No | Optional parent Rem ID for the question |
-| `tagRemIds` | string[] | No | Optional exact tag Rem IDs to apply to the question Rem atomically (validated before creating; built-in powerups route via `addPowerup`) |
+| `tagRemIds` | string[] | No | Optional exact tag Rem IDs to apply to the question Rem atomically (validated before creating; built-in powerups route via `addPowerup`; slotted powerups `t`/`cd`/`at` attach without setting their slot value — use `remnote_set_rem_features` for `todoStatus`/`codeLanguage`/`templateRemId`) |
 | `explanation` | string | No | Optional Extra Card Detail child under the question |
 | `frontCardHint` | string | No | Optional hint rendered as a lightbulb pill on the MC card during practice |
 | `timeoutMs` | number | No | Per-call bridge wait timeout in ms (default `60000`, max `180000`) |
