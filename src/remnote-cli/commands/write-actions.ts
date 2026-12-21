@@ -1,9 +1,11 @@
 import { Command, InvalidArgumentError } from 'commander';
+import { readFile } from 'node:fs/promises';
 import { createCommandClient } from '../client/command-client.js';
 import { formatResult, formatError, type OutputFormat } from '../output/formatter.js';
 import { EXIT } from '../config.js';
 import { resolveOptionalInlineOrFileContent } from './content-input.js';
-import { validateNotFlag } from './arg-utils.js';
+import { addTimeoutOption, validateNotFlag } from './arg-utils.js';
+import { SetPropertySchema } from '../../schemas/remnote-schemas.js';
 
 type InsertPosition = 'first' | 'last' | 'before' | 'after';
 const REM_CLASSIFICATIONS = [
@@ -74,40 +76,42 @@ export function registerInsertChildrenCommand(program: Command): void {
       'Insert position: first, last, before, or after',
       validate
     )
-    .option('--sibling-rem-id <id>', 'Sibling Rem ID for before/after positions', validate)
-    .action(async (parentRemId: string, opts) => {
-      const globalOpts = program.opts();
-      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-      const client = createCommandClient(program);
+    .option('--sibling-rem-id <id>', 'Sibling Rem ID for before/after positions', validate);
 
-      try {
-        const content = await resolveRequiredContent({
-          content: opts.content as string | undefined,
-          contentFile: opts.contentFile as string | undefined,
-        });
-        const position = opts.position as InsertPosition;
+  addTimeoutOption(subprogram).action(async (parentRemId: string, opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
 
-        const payload: Record<string, unknown> = {
-          parentRemId,
-          content,
-          position,
-        };
-        if (opts.siblingRemId) payload.siblingRemId = opts.siblingRemId;
+    try {
+      const content = await resolveRequiredContent({
+        content: opts.content as string | undefined,
+        contentFile: opts.contentFile as string | undefined,
+      });
+      const position = opts.position as InsertPosition;
 
-        const result = await client.execute('insert_children', payload);
-        console.log(
-          formatResult(result, format, (data) =>
-            formatRemResult(data, `Inserted children under ${parentRemId}`)
-          )
-        );
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
-      } finally {
-        await client.close();
-      }
-    });
+      const payload: Record<string, unknown> = {
+        parentRemId,
+        content,
+        position,
+      };
+      if (opts.siblingRemId) payload.siblingRemId = opts.siblingRemId;
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+
+      const result = await client.execute('insert_children', payload);
+      console.log(
+        formatResult(result, format, (data) =>
+          formatRemResult(data, `Inserted children under ${parentRemId}`)
+        )
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
 }
 
 export function registerReplaceChildrenCommand(program: Command): void {
@@ -125,32 +129,35 @@ export function registerReplaceChildrenCommand(program: Command): void {
       '--content-file <path>',
       'Read replacement content from UTF-8 file ("-" for stdin; empty file clears children)',
       validate
-    )
-    .action(async (parentRemId: string, opts) => {
-      const globalOpts = program.opts();
-      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-      const client = createCommandClient(program);
+    );
 
-      try {
-        const content = await resolveRequiredContent({
-          content: opts.content as string | undefined,
-          contentFile: opts.contentFile as string | undefined,
-        });
+  addTimeoutOption(subprogram).action(async (parentRemId: string, opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
 
-        const result = await client.execute('replace_children', { parentRemId, content });
-        console.log(
-          formatResult(result, format, (data) =>
-            formatRemResult(data, `Replaced children under ${parentRemId}`)
-          )
-        );
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
-      } finally {
-        await client.close();
-      }
-    });
+    try {
+      const content = await resolveRequiredContent({
+        content: opts.content as string | undefined,
+        contentFile: opts.contentFile as string | undefined,
+      });
+
+      const payload: Record<string, unknown> = { parentRemId, content };
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+      const result = await client.execute('replace_children', payload);
+      console.log(
+        formatResult(result, format, (data) =>
+          formatRemResult(data, `Replaced children under ${parentRemId}`)
+        )
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
 }
 
 export function registerUpdateTagsCommand(program: Command): void {
@@ -159,29 +166,31 @@ export function registerUpdateTagsCommand(program: Command): void {
   subprogram
     .description('Add or remove tags by exact tag Rem ID')
     .option('--add-tag-ids <tag-rem-ids...>', 'Exact tag Rem IDs to add')
-    .option('--remove-tag-ids <tag-rem-ids...>', 'Exact tag Rem IDs to remove')
-    .action(async (remId: string, opts) => {
-      const globalOpts = program.opts();
-      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-      const client = createCommandClient(program);
+    .option('--remove-tag-ids <tag-rem-ids...>', 'Exact tag Rem IDs to remove');
 
-      try {
-        const payload: Record<string, unknown> = { remId };
-        if (opts.addTagIds?.length) payload.addTagRemIds = opts.addTagIds;
-        if (opts.removeTagIds?.length) payload.removeTagRemIds = opts.removeTagIds;
+  addTimeoutOption(subprogram).action(async (remId: string, opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
 
-        const result = await client.execute('update_tags', payload);
-        console.log(
-          formatResult(result, format, (data) => formatRemResult(data, `Updated tags on ${remId}`))
-        );
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
-      } finally {
-        await client.close();
-      }
-    });
+    try {
+      const payload: Record<string, unknown> = { remId };
+      if (opts.addTagIds?.length) payload.addTagRemIds = opts.addTagIds;
+      if (opts.removeTagIds?.length) payload.removeTagRemIds = opts.removeTagIds;
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+
+      const result = await client.execute('update_tags', payload);
+      console.log(
+        formatResult(result, format, (data) => formatRemResult(data, `Updated tags on ${remId}`))
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
 }
 
 export function registerSetPropertyCommand(program: Command): void {
@@ -198,6 +207,10 @@ export function registerSetPropertyCommand(program: Command): void {
       validate
     )
     .option(
+      '--literal',
+      'With --value, store text verbatim without markdown parsing (preserves ______ and *asterisks*)'
+    )
+    .option(
       '--rem-reference-id <id>',
       'Set a Rem reference value; use select-option Rem IDs here too',
       validate
@@ -207,62 +220,68 @@ export function registerSetPropertyCommand(program: Command): void {
       'Reference this alias of --rem-reference-id instead of its primary name (requires --rem-reference-id)',
       validate
     )
-    .option('--clear', 'Clear the property value')
-    .action(async (remId: string, opts) => {
-      const globalOpts = program.opts();
-      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-      const client = createCommandClient(program);
+    .option('--clear', 'Clear the property value');
 
-      try {
-        const selectedValueOptions = [
-          opts.value !== undefined,
-          opts.remReferenceId !== undefined,
-          Boolean(opts.clear),
-        ].filter(Boolean).length;
+  addTimeoutOption(subprogram).action(async (remId: string, opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
 
-        if (selectedValueOptions !== 1) {
-          throw new Error('Provide exactly one of --value, --rem-reference-id, or --clear.');
-        }
+    try {
+      const selectedValueOptions = [
+        opts.value !== undefined,
+        opts.remReferenceId !== undefined,
+        Boolean(opts.clear),
+      ].filter(Boolean).length;
 
-        if (opts.remReferenceAliasId !== undefined && opts.remReferenceId === undefined) {
-          throw new Error('--rem-reference-alias-id requires --rem-reference-id.');
-        }
-
-        const value =
-          opts.value !== undefined
-            ? { kind: 'text', text: opts.value }
-            : opts.remReferenceId !== undefined
-              ? {
-                  kind: 'rem_reference',
-                  remId: opts.remReferenceId,
-                  ...(opts.remReferenceAliasId !== undefined
-                    ? { aliasId: opts.remReferenceAliasId }
-                    : {}),
-                }
-              : { kind: 'clear' };
-
-        const payload: Record<string, unknown> = {
-          remId,
-          tagRemId: opts.tagId,
-          propertyRemId: opts.propertyId,
-          value,
-        };
-
-        const result = await client.execute('set_property', payload);
-        console.log(
-          formatResult(result, format, (data) => {
-            const r = data as Record<string, unknown>;
-            return `Set property: ${r.propertyRemId ?? opts.propertyId} on ${r.remId ?? remId} (${r.valueKind ?? 'unknown'})`;
-          })
-        );
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
-      } finally {
-        await client.close();
+      if (selectedValueOptions !== 1) {
+        throw new Error('Provide exactly one of --value, --rem-reference-id, or --clear.');
       }
-    });
+
+      if (opts.literal && opts.value === undefined) {
+        throw new Error('--literal requires --value.');
+      }
+
+      if (opts.remReferenceAliasId !== undefined && opts.remReferenceId === undefined) {
+        throw new Error('--rem-reference-alias-id requires --rem-reference-id.');
+      }
+
+      const value =
+        opts.value !== undefined
+          ? { kind: 'text', text: opts.value, ...(opts.literal ? { literal: true } : {}) }
+          : opts.remReferenceId !== undefined
+            ? {
+                kind: 'rem_reference',
+                remId: opts.remReferenceId,
+                ...(opts.remReferenceAliasId !== undefined
+                  ? { aliasId: opts.remReferenceAliasId }
+                  : {}),
+              }
+            : { kind: 'clear' };
+
+      const payload: Record<string, unknown> = {
+        remId,
+        tagRemId: opts.tagId,
+        propertyRemId: opts.propertyId,
+        value,
+      };
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+
+      const result = await client.execute('set_property', payload);
+      console.log(
+        formatResult(result, format, (data) => {
+          const r = data as Record<string, unknown>;
+          return `Set property: ${r.propertyRemId ?? opts.propertyId} on ${r.remId ?? remId} (${r.valueKind ?? 'unknown'})`;
+        })
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
 }
 
 export function registerMoveNoteCommand(program: Command): void {
@@ -284,39 +303,41 @@ export function registerMoveNoteCommand(program: Command): void {
       '--ancestor-depth <n>',
       'Number of parent Rems to include before/after the move',
       validate
-    )
-    .action(async (remId: string, opts) => {
-      const globalOpts = program.opts();
-      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-      const client = createCommandClient(program);
+    );
 
-      try {
-        const payload: Record<string, unknown> = {
-          remId,
-          newParentRemId: opts.newParentRemId,
-          dryRun: !opts.apply,
-        };
-        if (opts.position) payload.position = opts.position;
-        if (opts.siblingRemId) payload.siblingRemId = opts.siblingRemId;
-        if (opts.expectedOldParentRemId)
-          payload.expectedOldParentRemId = opts.expectedOldParentRemId;
-        if (opts.ancestorDepth) payload.ancestorDepth = parseInt(opts.ancestorDepth, 10);
+  addTimeoutOption(subprogram).action(async (remId: string, opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
 
-        const result = await client.execute('move_note', payload);
-        console.log(
-          formatResult(result, format, (data) => {
-            const r = data as Record<string, unknown>;
-            return `${r.dryRun ? 'Dry-run move' : 'Moved'}: ${r.title ?? remId} (${r.remId ?? remId}) -> ${r.newParentTitle ?? r.newParentRemId}`;
-          })
-        );
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
-      } finally {
-        await client.close();
-      }
-    });
+    try {
+      const payload: Record<string, unknown> = {
+        remId,
+        newParentRemId: opts.newParentRemId,
+        dryRun: !opts.apply,
+      };
+      if (opts.position) payload.position = opts.position;
+      if (opts.siblingRemId) payload.siblingRemId = opts.siblingRemId;
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+      if (opts.expectedOldParentRemId) payload.expectedOldParentRemId = opts.expectedOldParentRemId;
+      if (opts.ancestorDepth) payload.ancestorDepth = parseInt(opts.ancestorDepth, 10);
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+
+      const result = await client.execute('move_note', payload);
+      console.log(
+        formatResult(result, format, (data) => {
+          const r = data as Record<string, unknown>;
+          return `${r.dryRun ? 'Dry-run move' : 'Moved'}: ${r.title ?? remId} (${r.remId ?? remId}) -> ${r.newParentTitle ?? r.newParentRemId}`;
+        })
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
 }
 
 export function registerDeleteNoteCommand(program: Command): void {
@@ -337,49 +358,51 @@ export function registerDeleteNoteCommand(program: Command): void {
       '--expected-descendant-count <n>',
       'Descendant count from the dry-run preview; required to delete a Rem with descendants',
       validate
-    )
-    .action(async (remId: string, opts) => {
-      const globalOpts = program.opts();
-      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-      const client = createCommandClient(program);
+    );
 
-      try {
-        const payload: Record<string, unknown> = {
-          remId,
-          dryRun: !opts.apply,
-        };
-        if (opts.expectedTitle !== undefined) payload.expectedTitle = opts.expectedTitle;
-        if (opts.expectedDescendantCount !== undefined) {
-          if (!/^\d+$/.test(String(opts.expectedDescendantCount))) {
-            throw new Error('--expected-descendant-count must be a non-negative integer.');
-          }
-          const count = Number.parseInt(opts.expectedDescendantCount, 10);
-          if (!Number.isInteger(count) || count < 0) {
-            throw new Error('--expected-descendant-count must be a non-negative integer.');
-          }
-          payload.expectedDescendantCount = count;
+  addTimeoutOption(subprogram).action(async (remId: string, opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
+
+    try {
+      const payload: Record<string, unknown> = {
+        remId,
+        dryRun: !opts.apply,
+      };
+      if (opts.expectedTitle !== undefined) payload.expectedTitle = opts.expectedTitle;
+      if (opts.expectedDescendantCount !== undefined) {
+        if (!/^\d+$/.test(String(opts.expectedDescendantCount))) {
+          throw new Error('--expected-descendant-count must be a non-negative integer.');
         }
-
-        const result = await client.execute('delete_note', payload);
-        console.log(
-          formatResult(result, format, (data) => {
-            const r = data as Record<string, unknown>;
-            const label = r.deleted
-              ? 'Deleted'
-              : r.dryRun
-                ? 'Dry-run delete (nothing deleted)'
-                : 'Delete preview';
-            return `${label}: ${r.title ?? remId} (${r.remId ?? remId}); descendants=${String(r.descendantCount ?? '?')}`;
-          })
-        );
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
-      } finally {
-        await client.close();
+        const count = Number.parseInt(opts.expectedDescendantCount, 10);
+        if (!Number.isInteger(count) || count < 0) {
+          throw new Error('--expected-descendant-count must be a non-negative integer.');
+        }
+        payload.expectedDescendantCount = count;
       }
-    });
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+
+      const result = await client.execute('delete_note', payload);
+      console.log(
+        formatResult(result, format, (data) => {
+          const r = data as Record<string, unknown>;
+          const label = r.deleted
+            ? 'Deleted'
+            : r.dryRun
+              ? 'Dry-run delete (nothing deleted)'
+              : 'Delete preview';
+          return `${label}: ${r.title ?? remId} (${r.remId ?? remId}); descendants=${String(r.descendantCount ?? '?')}`;
+        })
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
 }
 
 export function registerSetRemFeaturesCommand(program: Command): void {
@@ -407,71 +430,71 @@ export function registerSetRemFeaturesCommand(program: Command): void {
     .option(
       '--no-multiple-choice-correct',
       'Unmark this option as the correct multiple-choice answer'
-    )
-    .action(async (remId: string, opts) => {
-      const globalOpts = program.opts();
-      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-      const client = createCommandClient(program);
+    );
 
-      try {
-        if (opts.codeLanguage !== undefined && opts.clearCode) {
-          throw new Error('Provide only one of --code-language or --clear-code.');
-        }
-        if (opts.templateRemId !== undefined && opts.clearTemplate) {
-          throw new Error('Provide only one of --template-rem-id or --clear-template.');
-        }
+  addTimeoutOption(subprogram).action(async (remId: string, opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
 
-        const payload: Record<string, unknown> = { remId };
-        if (opts.extraCardDetail !== undefined) payload.isExtraCardDetail = opts.extraCardDetail;
-        if (opts.todoStatus !== undefined) payload.todoStatus = opts.todoStatus;
-        if (opts.clearCode) payload.codeLanguage = null;
-        else if (opts.codeLanguage !== undefined) payload.codeLanguage = opts.codeLanguage;
-        if (opts.quote !== undefined) payload.isQuote = opts.quote;
-        if (opts.listItem !== undefined) payload.isListItem = opts.listItem;
-        if (opts.clearTemplate) payload.templateRemId = null;
-        else if (opts.templateRemId !== undefined) payload.templateRemId = opts.templateRemId;
-        if (opts.multipleChoice !== undefined) payload.multipleChoice = opts.multipleChoice;
-        if (opts.cardItem !== undefined) payload.isCardItem = opts.cardItem;
-        if (opts.multipleChoiceCorrect !== undefined) {
-          payload.multipleChoiceCorrectAnswer = opts.multipleChoiceCorrect;
-        }
-
-        if (Object.keys(payload).length === 1) {
-          throw new Error(
-            'Provide at least one feature option (for example --extra-card-detail, --todo-status, --quote, --multiple-choice).'
-          );
-        }
-
-        const result = await client.execute('set_rem_features', payload);
-        console.log(
-          formatResult(result, format, (data) => {
-            const r = data as Record<string, unknown>;
-            const parts = [
-              `extraCardDetail=${String(r.isExtraCardDetail ?? '?')}`,
-              ...(r.todoStatus ? [`todo=${String(r.todoStatus)}`] : []),
-              ...(r.codeLanguage !== undefined ? [`code=${String(r.codeLanguage)}`] : []),
-              `quote=${String(r.isQuote ?? '?')}`,
-              `listItem=${String(r.isListItem ?? '?')}`,
-              ...(r.templateRemId ? [`template=${String(r.templateRemId)}`] : []),
-              ...(r.multipleChoice !== undefined
-                ? [`multipleChoice=${String(r.multipleChoice)}`]
-                : []),
-              ...(r.isCardItem !== undefined ? [`cardItem=${String(r.isCardItem)}`] : []),
-              ...(r.multipleChoiceCorrectNote
-                ? [`note=${String(r.multipleChoiceCorrectNote)}`]
-                : []),
-            ];
-            return `Updated features on ${r.remId ?? remId}: ${parts.join(', ')}`;
-          })
-        );
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
-      } finally {
-        await client.close();
+    try {
+      if (opts.codeLanguage !== undefined && opts.clearCode) {
+        throw new Error('Provide only one of --code-language or --clear-code.');
       }
-    });
+      if (opts.templateRemId !== undefined && opts.clearTemplate) {
+        throw new Error('Provide only one of --template-rem-id or --clear-template.');
+      }
+
+      const payload: Record<string, unknown> = { remId };
+      if (opts.extraCardDetail !== undefined) payload.isExtraCardDetail = opts.extraCardDetail;
+      if (opts.todoStatus !== undefined) payload.todoStatus = opts.todoStatus;
+      if (opts.clearCode) payload.codeLanguage = null;
+      else if (opts.codeLanguage !== undefined) payload.codeLanguage = opts.codeLanguage;
+      if (opts.quote !== undefined) payload.isQuote = opts.quote;
+      if (opts.listItem !== undefined) payload.isListItem = opts.listItem;
+      if (opts.clearTemplate) payload.templateRemId = null;
+      else if (opts.templateRemId !== undefined) payload.templateRemId = opts.templateRemId;
+      if (opts.multipleChoice !== undefined) payload.multipleChoice = opts.multipleChoice;
+      if (opts.cardItem !== undefined) payload.isCardItem = opts.cardItem;
+      if (opts.multipleChoiceCorrect !== undefined) {
+        payload.multipleChoiceCorrectAnswer = opts.multipleChoiceCorrect;
+      }
+
+      if (Object.keys(payload).length === 1) {
+        throw new Error(
+          'Provide at least one feature option (for example --extra-card-detail, --todo-status, --quote, --multiple-choice).'
+        );
+      }
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+
+      const result = await client.execute('set_rem_features', payload);
+      console.log(
+        formatResult(result, format, (data) => {
+          const r = data as Record<string, unknown>;
+          const parts = [
+            `extraCardDetail=${String(r.isExtraCardDetail ?? '?')}`,
+            ...(r.todoStatus ? [`todo=${String(r.todoStatus)}`] : []),
+            ...(r.codeLanguage !== undefined ? [`code=${String(r.codeLanguage)}`] : []),
+            `quote=${String(r.isQuote ?? '?')}`,
+            `listItem=${String(r.isListItem ?? '?')}`,
+            ...(r.templateRemId ? [`template=${String(r.templateRemId)}`] : []),
+            ...(r.multipleChoice !== undefined
+              ? [`multipleChoice=${String(r.multipleChoice)}`]
+              : []),
+            ...(r.isCardItem !== undefined ? [`cardItem=${String(r.isCardItem)}`] : []),
+            ...(r.multipleChoiceCorrectNote ? [`note=${String(r.multipleChoiceCorrectNote)}`] : []),
+          ];
+          return `Updated features on ${r.remId ?? remId}: ${parts.join(', ')}`;
+        })
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
 }
 
 export function registerSetDocumentStatusCommand(program: Command): void {
@@ -487,42 +510,279 @@ export function registerSetDocumentStatusCommand(program: Command): void {
       '--expected-old-rem-type <type>',
       `Reject if current remType differs from this value (${REM_CLASSIFICATIONS.join(', ')})`,
       validateExpectedType
+    );
+
+  addTimeoutOption(subprogram).action(async (remId: string, opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
+
+    try {
+      if (typeof opts.document !== 'boolean') {
+        throw new Error('Provide --document or --no-document.');
+      }
+
+      const payload: Record<string, unknown> = {
+        remId,
+        isDocument: opts.document,
+        dryRun: !opts.apply,
+      };
+      if (opts.expectedOldRemType) payload.expectedOldRemType = opts.expectedOldRemType;
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+      const result = await client.execute('set_document_status', payload);
+      console.log(
+        formatResult(result, format, (data) => {
+          const r = data as Record<string, unknown>;
+          const label = r.dryRun
+            ? 'Dry-run document status'
+            : r.changed
+              ? 'Updated document status'
+              : 'Document status unchanged';
+          return `${label}: ${r.title ?? remId} (${r.remId ?? remId}) ${r.oldRemType ?? '?'} -> ${r.newRemType ?? '?'}; isDocument=${String(r.newIsDocument ?? r.requestedIsDocument)}`;
+        })
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
+}
+
+async function readStdinUtf8(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function isPlainObjectRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function registerSetPropertiesCommand(program: Command): void {
+  const subprogram = program.command('set-properties');
+  const validate = (val: string) => validateNotFlag(val, subprogram);
+
+  subprogram
+    .description(
+      'Bulk-update tag/table properties sequentially over one MCP session from a JSON array file ("-" for stdin)'
     )
-    .action(async (remId: string, opts) => {
-      const globalOpts = program.opts();
-      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-      const client = createCommandClient(program);
+    .requiredOption(
+      '--file <path>',
+      'JSON array file of property updates ("-" for stdin)',
+      validate
+    )
+    .option('--tag-id <id>', 'Default tag/table Rem ID for items that omit tagRemId', validate)
+    .option(
+      '--dry-run',
+      'Validate every update locally against SetPropertySchema without calling the bridge'
+    )
+    .option('--progress', 'Print per-item progress lines to stderr (keeps stdout clean)');
 
+  addTimeoutOption(subprogram).action(async (opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
+
+    try {
+      const raw =
+        opts.file === '-' ? await readStdinUtf8() : await readFile(opts.file as string, 'utf8');
+      let parsedJson: unknown;
       try {
-        if (typeof opts.document !== 'boolean') {
-          throw new Error('Provide --document or --no-document.');
+        parsedJson = JSON.parse(raw) as unknown;
+      } catch (error) {
+        throw new Error(
+          `--file JSON is invalid: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error }
+        );
+      }
+      if (!Array.isArray(parsedJson)) {
+        throw new Error('--file JSON must be an array of property update objects.');
+      }
+
+      if (opts.dryRun) {
+        const items: Array<{
+          index: number;
+          remId?: string;
+          propertyRemId?: string;
+          valid: boolean;
+          error?: string;
+        }> = [];
+        let validCount = 0;
+        for (let index = 0; index < parsedJson.length; index += 1) {
+          const rawItem = parsedJson[index];
+          if (!isPlainObjectRecord(rawItem)) {
+            items.push({
+              index,
+              valid: false,
+              error: 'Item must be a JSON object with remId, tagRemId, propertyRemId, and value.',
+            });
+            continue;
+          }
+          const candidate: Record<string, unknown> = { ...rawItem };
+          if (candidate.tagRemId === undefined && opts.tagId !== undefined) {
+            candidate.tagRemId = opts.tagId;
+          }
+          if (candidate.timeoutMs === undefined && opts.timeoutMs !== undefined) {
+            candidate.timeoutMs = opts.timeoutMs;
+          }
+          const parsed = SetPropertySchema.safeParse(candidate);
+          if (parsed.success) {
+            validCount += 1;
+            items.push({
+              index,
+              remId: parsed.data.remId,
+              propertyRemId: parsed.data.propertyRemId,
+              valid: true,
+            });
+          } else {
+            const detail = parsed.error.issues
+              .map((issue) =>
+                issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message
+              )
+              .join('; ');
+            items.push({
+              index,
+              ...(typeof rawItem.remId === 'string' ? { remId: rawItem.remId } : {}),
+              ...(typeof rawItem.propertyRemId === 'string'
+                ? { propertyRemId: rawItem.propertyRemId }
+                : {}),
+              valid: false,
+              error: detail,
+            });
+          }
         }
-
-        const payload: Record<string, unknown> = {
-          remId,
-          isDocument: opts.document,
-          dryRun: !opts.apply,
+        const dryRunResult = {
+          dryRun: true as const,
+          total: parsedJson.length,
+          valid: validCount,
+          invalid: parsedJson.length - validCount,
+          items,
         };
-        if (opts.expectedOldRemType) payload.expectedOldRemType = opts.expectedOldRemType;
-
-        const result = await client.execute('set_document_status', payload);
         console.log(
-          formatResult(result, format, (data) => {
-            const r = data as Record<string, unknown>;
-            const label = r.dryRun
-              ? 'Dry-run document status'
-              : r.changed
-                ? 'Updated document status'
-                : 'Document status unchanged';
-            return `${label}: ${r.title ?? remId} (${r.remId ?? remId}) ${r.oldRemType ?? '?'} -> ${r.newRemType ?? '?'}; isDocument=${String(r.newIsDocument ?? r.requestedIsDocument)}`;
+          formatResult(dryRunResult, format, (data) => {
+            const r = data as typeof dryRunResult;
+            const lines = [
+              `Dry run set-properties: ${r.valid}/${r.total} valid, ${r.invalid} invalid (no writes performed)`,
+            ];
+            for (const item of r.items) {
+              const label =
+                item.remId && item.propertyRemId ? `${item.remId}.${item.propertyRemId}` : '?';
+              lines.push(
+                item.valid
+                  ? `  [${item.index}] VALID (${label})`
+                  : `  [${item.index}] INVALID (${label}): ${item.error}`
+              );
+            }
+            return lines.join('\n');
           })
         );
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
-      } finally {
-        await client.close();
+        if (dryRunResult.invalid > 0) {
+          process.exitCode = EXIT.ERROR;
+        }
+        return;
       }
-    });
+
+      const updated: Array<{
+        index: number;
+        remId?: string;
+        tagRemId?: string;
+        propertyRemId?: string;
+        valueKind?: string;
+      }> = [];
+      const failures: Array<{
+        index: number;
+        remId?: string;
+        propertyRemId?: string;
+        error: string;
+      }> = [];
+
+      for (let index = 0; index < parsedJson.length; index += 1) {
+        const rawItem = parsedJson[index];
+        if (!isPlainObjectRecord(rawItem)) {
+          failures.push({
+            index,
+            error: 'Item must be a JSON object with remId, tagRemId, propertyRemId, and value.',
+          });
+          if (opts.progress) {
+            process.stderr.write(`[${index + 1}/${parsedJson.length}] invalid object\n`);
+          }
+          continue;
+        }
+        const payload: Record<string, unknown> = { ...rawItem };
+        if (payload.tagRemId === undefined && opts.tagId !== undefined) {
+          payload.tagRemId = opts.tagId;
+        }
+        if (payload.timeoutMs === undefined && opts.timeoutMs !== undefined) {
+          payload.timeoutMs = opts.timeoutMs;
+        }
+        const startedAt = Date.now();
+        const label = `${String(payload.remId ?? '?')}.${String(payload.propertyRemId ?? '?')}`;
+        try {
+          const res = (await client.execute('set_property', payload)) as Record<string, unknown>;
+          updated.push({ index, ...res });
+          if (opts.progress) {
+            process.stderr.write(
+              `[${index + 1}/${parsedJson.length}] ${label} ok (${Date.now() - startedAt}ms)\n`
+            );
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          failures.push({
+            index,
+            ...(typeof rawItem.remId === 'string' ? { remId: rawItem.remId } : {}),
+            ...(typeof rawItem.propertyRemId === 'string'
+              ? { propertyRemId: rawItem.propertyRemId }
+              : {}),
+            error: message,
+          });
+          if (opts.progress) {
+            process.stderr.write(
+              `[${index + 1}/${parsedJson.length}] ${label} failed (${Date.now() - startedAt}ms): ${message}\n`
+            );
+          }
+        }
+      }
+
+      const bulkResult = {
+        total: parsedJson.length,
+        succeeded: updated.length,
+        failed: failures.length,
+        updated,
+        failures,
+      };
+      console.log(
+        formatResult(bulkResult, format, (data) => {
+          const r = data as typeof bulkResult;
+          const lines = [
+            `Bulk set-properties: ${r.succeeded}/${r.total} updated, ${r.failed} failed`,
+          ];
+          for (const item of r.updated) {
+            lines.push(
+              `  [${item.index}] UPDATED ${item.remId ?? '?'}.${item.propertyRemId ?? '?'} (${item.valueKind ?? '?'})`
+            );
+          }
+          for (const fail of r.failures) {
+            lines.push(
+              `  [${fail.index}] FAILED (${fail.remId ?? '?'}.${fail.propertyRemId ?? '?'}): ${fail.error}`
+            );
+          }
+          return lines.join('\n');
+        })
+      );
+      if (failures.length > 0) {
+        process.exitCode = EXIT.ERROR;
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
 }

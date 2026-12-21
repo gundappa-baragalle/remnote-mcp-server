@@ -328,4 +328,44 @@ describe('command text output', () => {
     expect(output).toContain('ID: daily-1');
     executeSpy.mockRestore();
   });
+
+  it('formats isTable in read/search and options in read-table --schema-only --text output', async () => {
+    const readTbl = await runTextCommand(['read', 'tbl-1', '--view', 'standard'], {
+      remId: 'tbl-1',
+      title: 'pquestions',
+      remType: 'document',
+      isTable: true,
+    });
+    expect(readTbl.output).toContain('Table: true');
+    readTbl.executeSpy.mockRestore();
+
+    const searchTbl = await runTextCommand(['search', 'pquestions'], {
+      results: [
+        { remId: 'tbl-1', title: 'pquestions', remType: 'document', isTable: true },
+        { remId: 'doc-1', title: 'pquestions', remType: 'document' },
+      ],
+    });
+    expect(searchTbl.output).toContain('[doc] [table] pquestions');
+    expect(searchTbl.output).toContain('[doc] pquestions [doc-1]');
+    searchTbl.executeSpy.mockRestore();
+
+    const schemaOut = await runTextCommand(['read-table', '--rem-id', 'tbl-1', '--schema-only'], {
+      tableId: 'tbl-1',
+      tableName: 'Projects',
+      schemaOnly: true,
+      columns: [
+        {
+          propertyId: 'p1',
+          name: 'Status',
+          type: 'text',
+          options: [{ optionId: 'o1', name: 'Open' }],
+        },
+      ],
+      rows: [],
+      totalRows: 0,
+      rowsReturned: 0,
+    });
+    expect(schemaOut.output).toContain('- Status (text) [p1] options=[Open:o1]');
+    schemaOut.executeSpy.mockRestore();
+  });
 });

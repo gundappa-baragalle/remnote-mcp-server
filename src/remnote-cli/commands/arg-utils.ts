@@ -103,3 +103,25 @@ export function validateNotFlag(value: string, cmd?: Command): string {
   }
   return value;
 }
+
+export function parseTimeoutMs(value: string): number {
+  if (!/^\d+$/.test(value)) {
+    throw new InvalidArgumentError('--timeout-ms must be a positive integer.');
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw new InvalidArgumentError('--timeout-ms must be a positive integer.');
+  }
+  return parsed;
+}
+
+export function addTimeoutOption(cmd: Command): Command {
+  return cmd.option(
+    '--timeout-ms <ms>',
+    'Per-call bridge wait timeout in milliseconds (max: 180000)',
+    (value: string) => {
+      validateNotFlag(value, cmd);
+      return parseTimeoutMs(value);
+    }
+  );
+}

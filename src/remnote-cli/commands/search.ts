@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import { createCommandClient } from '../client/command-client.js';
 import { formatResult, formatError, type OutputFormat } from '../output/formatter.js';
 import { EXIT } from '../config.js';
+import { addTimeoutOption } from './arg-utils.js';
 
 /** Default number of search results. */
 const DEFAULT_SEARCH_LIMIT = 50;
@@ -50,7 +51,7 @@ function formatSearchText(data: unknown): string {
 
   const lines = r.results
     .map((note, i) => {
-      const typeTag = TYPE_TAG[note.remType as string] ?? '';
+      const typeTag = `${TYPE_TAG[note.remType as string] ?? ''}${note.isTable === true ? '[table] ' : ''}`;
       const headline = (note.headline as string) || (note.title as string) || '(untitled)';
       let aliasesSuffix = '';
       if (note.aliases && Array.isArray(note.aliases) && note.aliases.length > 0) {
@@ -115,35 +116,37 @@ function registerCommonSearchOptions(command: Command): Command {
 }
 
 export function registerSearchCommand(program: Command): void {
-  registerCommonSearchOptions(
+  const subprogram = registerCommonSearchOptions(
     program.command('search <query>').description('Search for notes in RemNote')
   )
     .option('--cursor <cursor>', 'Opaque cursor returned by a previous search page')
-    .option('--parent-id <remId>', "Optional. Scope search to within this Rem's subtree")
-    .action(async (query: string, opts) => {
-      const globalOpts = program.opts();
-      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-      const client = createCommandClient(program);
+    .option('--parent-id <remId>', "Optional. Scope search to within this Rem's subtree");
 
-      try {
-        const payload: Record<string, unknown> = {
-          query,
-          limit: parseInt(opts.limit, 10),
-        };
-        if (opts.cursor) payload.cursor = opts.cursor;
-        if (opts.parentId) payload.parentRemId = opts.parentId;
-        applySearchOptions(payload, opts);
+  addTimeoutOption(subprogram).action(async (query: string, opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
 
-        const result = await client.execute('search', payload);
-        console.log(formatResult(result, format, (data) => formatSearchText(data)));
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
-      } finally {
-        await client.close();
-      }
-    });
+    try {
+      const payload: Record<string, unknown> = {
+        query,
+        limit: parseInt(opts.limit, 10),
+      };
+      if (opts.cursor) payload.cursor = opts.cursor;
+      if (opts.parentId) payload.parentRemId = opts.parentId;
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+      applySearchOptions(payload, opts);
+
+      const result = await client.execute('search', payload);
+      console.log(formatResult(result, format, (data) => formatSearchText(data)));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
 }
 
 export function registerSearchByTagCommand(program: Command): void {
@@ -186,44 +189,46 @@ export function registerSearchByTagCommand(program: Command): void {
 }
 
 export function registerListChildrenCommand(program: Command): void {
-  program
+  const subprogram = program
     .command('list-children <parent-rem-id>')
     .description('List direct child Rems under a parent')
     .option('-l, --limit <n>', 'Maximum direct children (default: 50)', '50')
     .option('--cursor <cursor>', 'Opaque cursor returned by a previous list-children page')
     .option('--view <view>', 'Output detail level: compact, standard, or full')
-    .option('--ancestor-depth <n>', 'Number of parent Rems to include, direct parent first')
-    .action(async (parentRemId: string, opts) => {
-      const globalOpts = program.opts();
-      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-      const client = createCommandClient(program);
+    .option('--ancestor-depth <n>', 'Number of parent Rems to include, direct parent first');
 
-      try {
-        const payload: Record<string, unknown> = {
-          parentRemId,
-          limit: parseInt(opts.limit, 10),
-        };
-        if (opts.cursor) payload.cursor = opts.cursor;
-        if (opts.view) payload.view = opts.view;
-        if (opts.ancestorDepth) payload.ancestorDepth = parseInt(opts.ancestorDepth, 10);
+  addTimeoutOption(subprogram).action(async (parentRemId: string, opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
 
-        const result = await client.execute('list_children', payload);
-        console.log(
-          formatResult(result, format, (data) => {
-            const r = data as Record<string, unknown>;
-            return formatSearchText({
-              results: r.children,
-              hasMore: r.hasMore,
-              nextCursor: r.nextCursor,
-            });
-          })
-        );
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
-      } finally {
-        await client.close();
-      }
-    });
+    try {
+      const payload: Record<string, unknown> = {
+        parentRemId,
+        limit: parseInt(opts.limit, 10),
+      };
+      if (opts.cursor) payload.cursor = opts.cursor;
+      if (opts.view) payload.view = opts.view;
+      if (opts.ancestorDepth) payload.ancestorDepth = parseInt(opts.ancestorDepth, 10);
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+
+      const result = await client.execute('list_children', payload);
+      console.log(
+        formatResult(result, format, (data) => {
+          const r = data as Record<string, unknown>;
+          return formatSearchText({
+            results: r.children,
+            hasMore: r.hasMore,
+            nextCursor: r.nextCursor,
+          });
+        })
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
 }

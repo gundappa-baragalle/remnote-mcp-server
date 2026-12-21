@@ -1595,7 +1595,7 @@ describe('Tool Handlers - get_playbook', () => {
       params: { name: 'remnote_get_playbook', arguments: {} },
     })) as ToolSuccessResult;
 
-    expect(result.structuredContent?.playbookVersion).toBe('1.19.0');
+    expect(result.structuredContent?.playbookVersion).toBe('1.20.0');
     expect(Array.isArray(result.structuredContent?.decisionTree)).toBe(true);
     expect((result.structuredContent?.decisionTree as unknown[])?.length).toBeGreaterThan(0);
     expect(result.structuredContent?.decisionTree).toContain(
@@ -2431,5 +2431,45 @@ describe('Tool Handlers - plan journal', () => {
       expect(bad.isError).toBe(true);
     }
     expect(sendRequest).not.toHaveBeenCalled();
+  });
+
+  it('advertises literal on text properties, schemaOnly/options on read_table, and isTable on read/search outputs', () => {
+    const readTool = ALL_TOOLS.find((tool) => tool.name === 'remnote_read_note');
+    const searchTool = ALL_TOOLS.find((tool) => tool.name === 'remnote_search');
+    const readTableTool = ALL_TOOLS.find((tool) => tool.name === 'remnote_read_table');
+    const setPropTool = ALL_TOOLS.find((tool) => tool.name === 'remnote_set_property');
+
+    expect(
+      (readTool?.outputSchema as { properties?: Record<string, unknown> })?.properties?.isTable
+    ).toBeDefined();
+    expect(
+      (
+        searchTool?.outputSchema as {
+          properties?: { results?: { items?: { properties?: Record<string, unknown> } } };
+        }
+      )?.properties?.results?.items?.properties?.isTable
+    ).toBeDefined();
+    expect(
+      (readTableTool?.inputSchema as { properties?: Record<string, unknown> })?.properties
+        ?.schemaOnly
+    ).toBeDefined();
+    expect(
+      (readTableTool?.outputSchema as { properties?: Record<string, unknown> })?.properties
+        ?.schemaOnly
+    ).toBeDefined();
+    expect(
+      (
+        readTableTool?.outputSchema as {
+          properties?: { columns?: { items?: { properties?: Record<string, unknown> } } };
+        }
+      )?.properties?.columns?.items?.properties?.options
+    ).toBeDefined();
+    const valueOneOf =
+      (
+        setPropTool?.inputSchema as {
+          properties?: { value?: { oneOf?: Array<{ properties?: Record<string, unknown> }> } };
+        }
+      )?.properties?.value?.oneOf ?? [];
+    expect(valueOneOf[0]?.properties?.literal).toBeDefined();
   });
 });

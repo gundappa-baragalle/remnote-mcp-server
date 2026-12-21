@@ -151,6 +151,8 @@ child lines under a card become card hints; paste mode does not interpret those 
 - Read Advanced Table by title or Rem ID:
   - `remnote-cli read-table --title "Projects"`
   - `remnote-cli read-table --rem-id <table-rem-id>`
+  - Schema + select option IDs without fetching rows (fast on huge tables):
+    `remnote-cli read-table --rem-id <table-rem-id> --schema-only --text`
 - Inspect flashcards (read-only; never grades cards):
   - `remnote-cli query-cards --root-id <root-rem-id> --fields remId,title,study,cards --text`
   - Filters: `--study reviewed|new|mixed|unknown`, `--mark extra|legacy|answer|...`, `--contains`, `--tag-id`, `--scope tree|children|self`; page with `--cursor` + `--limit` only.
@@ -235,7 +237,8 @@ child lines under a card become card hints; paste mode does not interpret those 
     (column types are applied only if the SDK exposes a setter; otherwise `typeApplied=false` with `typeNote` — set
     non-text types in RemNote's table UI)
   - Add row: `remnote-cli create-table-row <table-rem-id> --title "Row One" --values-json '{"<property-rem-id>":{"kind":"text","text":"Active"}}' --text`
-  - Bulk-add rows: `remnote-cli create-table-rows <table-rem-id> --file rows.json [--dry-run] [--parent-id <id>] [--timeout-ms <ms>]` (validates locally in `--dry-run`, otherwise creates sequentially and reports `created`/`failures` without aborting)
+  - Bulk-add rows: `remnote-cli create-table-rows <table-rem-id> --file rows.json [--dry-run] [--skip-existing] [--progress] [--parent-id <id>] [--timeout-ms <ms>]` (validates locally in `--dry-run`, skips existing titles under `--parent-id`/table with `--skip-existing`, logs progress to `stderr` with `--progress`, creates sequentially and reports `created`/`skippedItems`/`failures` without aborting)
+  - Set/bulk-update properties: `remnote-cli set-property <rem-id> --tag-id <id> --property-id <id> --value "______" --literal` (preserves blanks/asterisks verbatim without markdown parsing); bulk over one session: `remnote-cli set-properties --file updates.json [--tag-id <id>] [--dry-run] [--progress] [--timeout-ms <ms>]`
   - Portal: `remnote-cli manage-portal --operation create --title "Reading" --text` (then `--operation add --portal-id <id> --rem-id <id>`, or `--operation read --portal-id <id>`)
   - External link Rem: `remnote-cli create-link-rem https://example.com --title "Example" --text`
 - Rich text, sizing, headings, and sources:

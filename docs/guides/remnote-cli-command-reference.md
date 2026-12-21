@@ -287,6 +287,8 @@ remnote-cli read-table (--title <title> | --rem-id <id>) [options]
 | `-l, --limit <n>`          | `50`    | Maximum rows to return                    |
 | `--offset <n>`             | `0`     | Zero-based row offset                     |
 | `-p, --properties <names>` | none    | Comma-separated property names to include |
+| `--schema-only`            | false   | Skip fetching rows and return column IDs, types, and child select `options` |
+| `--timeout-ms <ms>`        | server default | Per-call bridge wait timeout in ms (max `180000`) |
 
 Behavior rules:
 
@@ -543,6 +545,8 @@ remnote-cli create-table-rows <table-rem-id> --file rows.json --parent-id <paren
 | `--file <path>` | required | JSON array file of row objects (`-` for stdin) |
 | `--dry-run` | false | Validate every row locally against `CreateTableRowSchema` without calling the bridge |
 | `--parent-id <id>` | none | Default parent Rem ID when an item omits `parentRemId` |
+| `--skip-existing` | false | Skip rows whose title already exists under `--parent-id` (or `<table-rem-id>`) or earlier in this batch |
+| `--progress` | false | Print per-row progress lines to `stderr` (keeps `stdout` clean) |
 | `--timeout-ms <ms>` | server default | Default per-call bridge wait timeout in ms |
 
 Exit code is `0` when all items succeed (or pass `--dry-run`) and `1` when any item is invalid or fails.
@@ -759,18 +763,41 @@ remnote-cli set-property <rem-id> --tag-id <tag-rem-id> --property-id <property-
 | `--tag-id <id>`           | none    | Exact tag/table Rem ID that owns the property         |
 | `--property-id <id>`      | none    | Exact property Rem ID under the tag/table Rem         |
 | `--value <text>`          | none    | Set a plain text or markdown property value           |
+| `--literal`               | false   | With `--value`, store text verbatim without markdown parsing (preserves `______` and `*asterisks*`) |
 | `--rem-reference-id <id>` | none    | Set a Rem reference value; use select option IDs here |
 | `--rem-reference-alias-id <id>` | none | Reference this alias of `--rem-reference-id` instead of its primary name (requires `--rem-reference-id`) |
 | `--clear`                 | false   | Clear the property value                              |
+| `--timeout-ms <ms>`       | server default | Per-call bridge wait timeout in ms |
 
 Examples:
 
 ```bash
 remnote-cli set-property abc123def --tag-id tag123 --property-id prop123 --value "People" --text
+remnote-cli set-property abc123def --tag-id tag123 --property-id prop123 --value "Fill ______" --literal --text
 remnote-cli set-property abc123def --tag-id tag123 --property-id prop123 --value "See [[id:<target-rem-id>]]" --text
 remnote-cli set-property abc123def --tag-id tag123 --property-id prop123 --rem-reference-id option123 --text
 remnote-cli set-property abc123def --tag-id tag123 --property-id prop123 --clear --text
 ```
+
+## set-properties
+
+Bulk-update tag/table properties sequentially over a single MCP session from a JSON array file (`-` for stdin). Each
+object matches `SetPropertySchema` (`{ remId, tagRemId?, propertyRemId, value, timeoutMs? }`).
+
+```bash
+remnote-cli set-properties --file updates.json --tag-id <tag-rem-id> --dry-run
+remnote-cli set-properties --file updates.json --tag-id <tag-rem-id> --progress --timeout-ms 120000
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--file <path>` | required | JSON array file of property updates (`-` for stdin) |
+| `--tag-id <id>` | none | Default tag/table Rem ID when an item omits `tagRemId` |
+| `--dry-run` | false | Validate every update locally against `SetPropertySchema` without calling the bridge |
+| `--progress` | false | Print per-item progress lines to `stderr` (keeps `stdout` clean) |
+| `--timeout-ms <ms>` | server default | Default per-call bridge wait timeout in ms |
+
+Exit code is `0` when all items succeed (or pass `--dry-run`) and `1` when any item is invalid or fails.
 
 ## journal
 

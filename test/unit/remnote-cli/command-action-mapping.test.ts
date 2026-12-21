@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { McpServerClient } from '../../../src/remnote-cli/client/mcp-server-client.js';
 import { createProgram } from '../../../src/remnote-cli/cli.js';
+import { ListChildrenSchema } from '../../../src/schemas/remnote-schemas.js';
 
 const tempDirs: string[] = [];
 
@@ -1721,6 +1722,231 @@ describe('command bridge action mapping', () => {
       process.exitCode = previousExitCode;
       executeSpy.mockRestore();
       logSpy.mockRestore();
+    }
+  });
+
+  it('maps read-table --schema-only and --timeout-ms to read_table', async () => {
+    const spy = await runCommand([
+      'read-table',
+      '--rem-id',
+      'tbl-huge',
+      '--schema-only',
+      '--timeout-ms',
+      '90000',
+    ]);
+    expect(spy).toHaveBeenCalledWith('read_table', {
+      limit: 50,
+      offset: 0,
+      tableRemId: 'tbl-huge',
+      schemaOnly: true,
+      timeoutMs: 90000,
+    });
+    spy.mockRestore();
+  });
+
+  it('maps set-property --literal --timeout-ms to set_property', async () => {
+    const spy = await runCommand([
+      'set-property',
+      'rem-1',
+      '--tag-id',
+      'tag-1',
+      '--property-id',
+      'prop-1',
+      '--value',
+      'Fill ______',
+      '--literal',
+      '--timeout-ms',
+      '75000',
+    ]);
+    expect(spy).toHaveBeenCalledWith('set_property', {
+      remId: 'rem-1',
+      tagRemId: 'tag-1',
+      propertyRemId: 'prop-1',
+      value: { kind: 'text', text: 'Fill ______', literal: true },
+      timeoutMs: 75000,
+    });
+    spy.mockRestore();
+  });
+
+  it('runs create-table-rows --skip-existing and --progress without duplicating existing titles', async () => {
+    const filePath = await createTempContentFile(
+      JSON.stringify([{ title: 'Existing Row' }, { title: 'New Row' }, { title: 'New Row' }])
+    );
+    const calls: Array<{ action: string; payload: Record<string, unknown> }> = [];
+    const executeSpy = vi
+      .spyOn(McpServerClient.prototype, 'execute')
+      .mockImplementation(async (action, payload) => {
+        calls.push({ action, payload });
+        if (action === 'list_children') {
+          return {
+            children: [{ remId: 'old-1', title: 'Existing Row', remType: 'text' }],
+            hasMore: false,
+            totalChildren: 1,
+          };
+        }
+        return {
+          remId: 'new-1',
+          title: String(payload.title),
+          tableRemId: String(payload.tableRemId),
+          propertyIds: [],
+        };
+      });
+    const logs: string[] = [];
+    const stderrLines: string[] = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((msg) => {
+      logs.push(String(msg));
+    });
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+      stderrLines.push(String(chunk));
+      return true;
+    });
+
+    try {
+      const program = createProgram('0.1.0-test');
+      await program.parseAsync(
+        [
+          'node',
+          'remnote-cli',
+          'create-table-rows',
+          'tbl-1',
+          '--file',
+          filePath,
+          '--skip-existing',
+          '--progress',
+        ],
+        { from: 'node' }
+      );
+
+      expect(calls.map((c) => c.action)).toEqual(['list_children', 'create_table_row']);
+      expect(ListChildrenSchema.parse(calls[0].payload)).toMatchObject({
+        parentRemId: 'tbl-1',
+        limit: 150,
+        view: 'compact',
+      });
+      const parsed = JSON.parse(logs.join('\n')) as {
+        total: number;
+        succeeded: number;
+        skipped: number;
+        failed: number;
+        skippedItems: Array<{ index: number; title: string; reason: string }>;
+      };
+      expect(parsed.total).toBe(3);
+      expect(parsed.succeeded).toBe(1);
+      expect(parsed.skipped).toBe(2);
+      expect(parsed.failed).toBe(0);
+      expect(parsed.skippedItems.map((i) => i.index)).toEqual([0, 2]);
+      expect(stderrLines.join('')).toContain('[1/3] Existing Row skipped');
+      expect(stderrLines.join('')).toContain('[2/3] New Row ok');
+      expect(stderrLines.join('')).toContain('[3/3] New Row skipped');
+    } finally {
+      executeSpy.mockRestore();
+      logSpy.mockRestore();
+      stderrSpy.mockRestore();
+    }
+  });
+
+  it('validates and runs set-properties --file over a single session', async () => {
+    const dryFile = await createTempContentFile(
+      JSON.stringify([
+        {
+          remId: 'r1',
+          propertyRemId: 'p1',
+          value: { kind: 'text', text: '______', literal: true },
+        },
+        { remId: '', propertyRemId: 'p1', value: { kind: 'clear' } },
+      ])
+    );
+    const executeSpy = vi
+      .spyOn(McpServerClient.prototype, 'execute')
+      .mockImplementation(async (action, payload) => {
+        if (payload.remId === 'r-fail') throw new Error('Note not found: r-fail');
+        return {
+          remId: String(payload.remId),
+          tagRemId: String(payload.tagRemId),
+          propertyRemId: String(payload.propertyRemId),
+          valueKind: (payload.value as { kind: string }).kind,
+        };
+      });
+    const logs: string[] = [];
+    const stderrLines: string[] = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((msg) => {
+      logs.push(String(msg));
+    });
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+      stderrLines.push(String(chunk));
+      return true;
+    });
+    const previousExitCode = process.exitCode;
+    process.exitCode = undefined;
+
+    try {
+      const dryProgram = createProgram('0.1.0-test');
+      await dryProgram.parseAsync(
+        ['node', 'remnote-cli', 'set-properties', '--file', dryFile, '--tag-id', 't1', '--dry-run'],
+        { from: 'node' }
+      );
+      expect(executeSpy).not.toHaveBeenCalled();
+      const dryParsed = JSON.parse(logs.join('\n')) as { valid: number; invalid: number };
+      expect(dryParsed.valid).toBe(1);
+      expect(dryParsed.invalid).toBe(1);
+      expect(process.exitCode).toBe(1);
+
+      logs.length = 0;
+      process.exitCode = undefined;
+      const liveFile = await createTempContentFile(
+        JSON.stringify([
+          { remId: 'r1', propertyRemId: 'p1', value: { kind: 'text', text: 'Ok', literal: true } },
+          { remId: 'r-fail', propertyRemId: 'p1', value: { kind: 'clear' } },
+          {
+            remId: 'r3',
+            tagRemId: 't-override',
+            propertyRemId: 'p2',
+            value: { kind: 'rem_reference', remId: 'opt1' },
+          },
+        ])
+      );
+      const liveProgram = createProgram('0.1.0-test');
+      await liveProgram.parseAsync(
+        [
+          'node',
+          'remnote-cli',
+          'set-properties',
+          '--file',
+          liveFile,
+          '--tag-id',
+          't-default',
+          '--progress',
+          '--timeout-ms',
+          '90000',
+        ],
+        { from: 'node' }
+      );
+      expect(executeSpy).toHaveBeenCalledTimes(3);
+      expect(executeSpy).toHaveBeenNthCalledWith(1, 'set_property', {
+        remId: 'r1',
+        tagRemId: 't-default',
+        propertyRemId: 'p1',
+        value: { kind: 'text', text: 'Ok', literal: true },
+        timeoutMs: 90000,
+      });
+      expect(executeSpy).toHaveBeenNthCalledWith(3, 'set_property', {
+        remId: 'r3',
+        tagRemId: 't-override',
+        propertyRemId: 'p2',
+        value: { kind: 'rem_reference', remId: 'opt1' },
+        timeoutMs: 90000,
+      });
+      const liveParsed = JSON.parse(logs.join('\n')) as { succeeded: number; failed: number };
+      expect(liveParsed.succeeded).toBe(2);
+      expect(liveParsed.failed).toBe(1);
+      expect(stderrLines.join('')).toContain('[1/3] r1.p1 ok');
+      expect(stderrLines.join('')).toContain('[2/3] r-fail.p1 failed');
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = previousExitCode;
+      executeSpy.mockRestore();
+      logSpy.mockRestore();
+      stderrSpy.mockRestore();
     }
   });
 });

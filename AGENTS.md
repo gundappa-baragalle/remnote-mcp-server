@@ -94,6 +94,8 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote-cli insert-children`
 - `remnote-cli replace-children`
 - `remnote-cli update-tags`
+- `remnote-cli set-property`
+- `remnote-cli set-properties`
 - `remnote-cli journal`
 - `remnote-cli status`
 - `remnote-cli read-table`
@@ -105,9 +107,9 @@ When changing action names, payloads, or response semantics, validate this repo 
   `create_table`, `create_table_row`, `create_multiple_choice`, `manage_portal`, `create_link_rem`, `query_cards`, `get_property_values`,
   `set_rich_text`, `set_image_size`, `set_font_size`, `add_source`, `insert_children`, `replace_children`,
   `update_tags`, `set_property`, `append_journal`, `read_table`, `get_status`).
-- Bridge actions are serialized FIFO by the plugin (`get_status` exempt). Every bridge-backed tool accepts `timeoutMs`
-  (writes default 60000 ms, reads 30000 ms, max 180000 ms); a timed-out write may still complete plugin-side, so timeout
-  errors carry unknown-outcome guidance. `delete_note` additionally requires the bridge `acceptDeleteOperation` setting
+- Every bridge-backed tool accepts `timeoutMs` (writes default 60000 ms, reads 30000 ms, max 180000 ms) and every
+  bridge-backed CLI command exposes `--timeout-ms <ms>` (enforced by unit test); a timed-out write may still complete
+  plugin-side, so timeout errors carry unknown-outcome guidance. `delete_note` additionally requires the bridge `acceptDeleteOperation` setting
   (default off) and is dry-run by default with title/descendant-count confirmation.
 - Bridge plugin sends WebSocket `hello` with plugin version and, when configured, `authToken` matching the server
   `--ws-token` / `REMNOTE_WS_TOKEN` / `[server] wsToken` option; when no server token is configured, tokenless hellos are

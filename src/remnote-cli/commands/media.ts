@@ -5,6 +5,7 @@ import { Command } from 'commander';
 import { createCommandClient } from '../client/command-client.js';
 import { EXIT } from '../config.js';
 import { formatError, formatResult, type OutputFormat } from '../output/formatter.js';
+import { addTimeoutOption } from './arg-utils.js';
 
 interface MediaResult extends Record<string, unknown> {
   data: string;
@@ -26,7 +27,7 @@ function requireMediaResult(value: unknown): MediaResult {
 }
 
 export function registerGetMediaCommand(program: Command): void {
-  program
+  const subprogram = program
     .command('get-media <rem-id>')
     .description('Save one RemNote-managed image returned by read --include-media-metadata')
     .requiredOption('--field <field>', 'Rich-text field: text or backText')
@@ -36,47 +37,49 @@ export function registerGetMediaCommand(program: Command): void {
       'Destination file; existing files are protected by default'
     )
     .option('--max-inline-bytes <n>', 'Maximum image bytes to retrieve (default: 5242880)')
-    .option('--force', 'Overwrite an existing destination file')
-    .action(async (remId: string, opts) => {
-      const globalOpts = program.opts();
-      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-      const client = createCommandClient(program);
+    .option('--force', 'Overwrite an existing destination file');
 
-      try {
-        const payload: Record<string, unknown> = {
-          remId,
-          field: opts.field,
-          mediaId: opts.mediaId,
-        };
-        if (opts.maxInlineBytes) payload.maxInlineBytes = Number.parseInt(opts.maxInlineBytes, 10);
+  addTimeoutOption(subprogram).action(async (remId: string, opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
 
-        const media = requireMediaResult(await client.execute('get_media', payload));
-        const bytes = Buffer.from(media.data, 'base64');
-        if (bytes.length !== media.sizeBytes || bytes.toString('base64') !== media.data) {
-          throw new Error('MCP server returned invalid or truncated base64 image data');
-        }
+    try {
+      const payload: Record<string, unknown> = {
+        remId,
+        field: opts.field,
+        mediaId: opts.mediaId,
+      };
+      if (opts.maxInlineBytes) payload.maxInlineBytes = Number.parseInt(opts.maxInlineBytes, 10);
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
 
-        const outputPath = resolve(opts.output);
-        await writeFile(outputPath, bytes, {
-          flag: opts.force ? 'w' : 'wx',
-          mode: constants.S_IRUSR | constants.S_IWUSR | constants.S_IRGRP | constants.S_IROTH,
-        });
-
-        const { data: _data, ...metadata } = media;
-        const output = { ...metadata, outputPath };
-        console.log(
-          formatResult(
-            output,
-            format,
-            () => `Saved ${media.mimeType} (${media.sizeBytes} bytes) to ${outputPath}`
-          )
-        );
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
-      } finally {
-        await client.close();
+      const media = requireMediaResult(await client.execute('get_media', payload));
+      const bytes = Buffer.from(media.data, 'base64');
+      if (bytes.length !== media.sizeBytes || bytes.toString('base64') !== media.data) {
+        throw new Error('MCP server returned invalid or truncated base64 image data');
       }
-    });
+
+      const outputPath = resolve(opts.output);
+      await writeFile(outputPath, bytes, {
+        flag: opts.force ? 'w' : 'wx',
+        mode: constants.S_IRUSR | constants.S_IWUSR | constants.S_IRGRP | constants.S_IROTH,
+      });
+
+      const { data: _data, ...metadata } = media;
+      const output = { ...metadata, outputPath };
+      console.log(
+        formatResult(
+          output,
+          format,
+          () => `Saved ${media.mimeType} (${media.sizeBytes} bytes) to ${outputPath}`
+        )
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
 }

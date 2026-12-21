@@ -15,6 +15,7 @@ import {
   registerMoveNoteCommand,
   registerReplaceChildrenCommand,
   registerSetDocumentStatusCommand,
+  registerSetPropertiesCommand,
   registerSetPropertyCommand,
   registerSetRemFeaturesCommand,
   registerUpdateTagsCommand,
@@ -79,6 +80,7 @@ export function createProgram(version: string): Command {
   registerReplaceChildrenCommand(program);
   registerUpdateTagsCommand(program);
   registerSetPropertyCommand(program);
+  registerSetPropertiesCommand(program);
   registerCreateTableCommand(program);
   registerCreateTableRowCommand(program);
   registerCreateTableRowsCommand(program);
