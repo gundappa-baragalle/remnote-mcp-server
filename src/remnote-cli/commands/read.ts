@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import { createCommandClient } from '../client/command-client.js';
 import { formatResult, formatError, type OutputFormat } from '../output/formatter.js';
 import { EXIT } from '../config.js';
+import { addTimeoutOption } from './arg-utils.js';
 
 function formatTags(tags: unknown): string {
   if (!Array.isArray(tags)) return '';
@@ -33,6 +34,7 @@ function formatReadResultText(data: unknown): string {
   }
   if (r.remId) lines.push(`ID: ${r.remId}`);
   if (r.remType) lines.push(`Type: ${r.remType}`);
+  if (r.isTable === true) lines.push('Table: true');
   if (typeof r.parentTitle === 'string' && r.parentTitle.length > 0) {
     const parentIdSuffix = typeof r.parentRemId === 'string' ? ` [${r.parentRemId}]` : '';
     lines.push(`Parent: ${r.parentTitle}${parentIdSuffix}`);
@@ -110,7 +112,7 @@ function formatReadResultText(data: unknown): string {
 }
 
 export function registerReadCommand(program: Command): void {
-  program
+  const subprogram = program
     .command('read <rem-id>')
     .description('Read a note by its Rem ID')
     .option('-d, --depth <n>', 'Depth of child hierarchy to render (default: 5)', '5')
@@ -122,34 +124,36 @@ export function registerReadCommand(program: Command): void {
     .option('--ancestor-depth <n>', 'Number of parent Rems to include, direct parent first')
     .option('--child-limit <n>', 'Maximum children per level (default: 100)')
     .option('--max-content-length <n>', 'Maximum content character length (default: 100000)')
-    .option('--include-media-metadata', 'Include ordered root image metadata for get-media')
-    .action(async (remId: string, opts) => {
-      const globalOpts = program.opts();
-      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-      const client = createCommandClient(program);
+    .option('--include-media-metadata', 'Include ordered root image metadata for get-media');
 
-      try {
-        const payload: Record<string, unknown> = {
-          remId,
-          depth: parseInt(opts.depth, 10),
-        };
-        if (opts.contentMode) payload.contentMode = opts.contentMode;
-        if (opts.view) payload.view = opts.view;
-        if (opts.ancestorDepth) payload.ancestorDepth = parseInt(opts.ancestorDepth, 10);
-        if (opts.childLimit) payload.childLimit = parseInt(opts.childLimit, 10);
-        if (opts.maxContentLength) payload.maxContentLength = parseInt(opts.maxContentLength, 10);
-        if (opts.includeMediaMetadata) payload.includeMediaMetadata = true;
+  addTimeoutOption(subprogram).action(async (remId: string, opts) => {
+    const globalOpts = program.opts();
+    const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+    const client = createCommandClient(program);
 
-        const result = await client.execute('read_note', payload);
-        console.log(formatResult(result, format, formatReadResultText));
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
-      } finally {
-        await client.close();
-      }
-    });
+    try {
+      const payload: Record<string, unknown> = {
+        remId,
+        depth: parseInt(opts.depth, 10),
+      };
+      if (opts.contentMode) payload.contentMode = opts.contentMode;
+      if (opts.view) payload.view = opts.view;
+      if (opts.ancestorDepth) payload.ancestorDepth = parseInt(opts.ancestorDepth, 10);
+      if (opts.childLimit) payload.childLimit = parseInt(opts.childLimit, 10);
+      if (opts.maxContentLength) payload.maxContentLength = parseInt(opts.maxContentLength, 10);
+      if (opts.includeMediaMetadata) payload.includeMediaMetadata = true;
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+
+      const result = await client.execute('read_note', payload);
+      console.log(formatResult(result, format, formatReadResultText));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    } finally {
+      await client.close();
+    }
+  });
 }
 
 export function registerGetDailyDocCommand(program: Command): void {

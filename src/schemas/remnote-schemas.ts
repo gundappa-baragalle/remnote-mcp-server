@@ -537,6 +537,12 @@ export const SetPropertyValueSchema = z.discriminatedUnion('kind', [
         .describe(
           'Plain text or markdown value to store in the property; use [[id:<remId>]] for exact Rem references'
         ),
+      literal: z
+        .boolean()
+        .optional()
+        .describe(
+          'When true, store text verbatim without markdown parsing (preserves blanks like ______ and *asterisks*)'
+        ),
     })
     .strict(),
   z
@@ -592,6 +598,12 @@ export const ReadTableSchema = z
     limit: z.number().int().min(1).max(150).default(50).describe('Maximum rows to return'),
     offset: z.number().int().min(0).default(0).describe('0-based row offset for pagination'),
     propertyFilter: z.array(z.string()).optional().describe('Only return these property names'),
+    schemaOnly: z
+      .boolean()
+      .optional()
+      .describe(
+        'When true, skip taggedRem() and return only table metadata/columns (including child select options when present)'
+      ),
     timeoutMs: TimeoutMsSchema,
   })
   .superRefine((value, ctx) => {

@@ -894,6 +894,11 @@ export const FALLBACK_TOOLS = [
                   description:
                     'Plain text or markdown property value. Use [[id:<remId>]] for exact Rem references.',
                 },
+                literal: {
+                  type: 'boolean',
+                  description:
+                    'When true, store text verbatim without markdown parsing (preserves ______ and *asterisks*).',
+                },
               },
               required: ['kind', 'text'],
               additionalProperties: false,
@@ -1041,7 +1046,7 @@ export const FALLBACK_TOOLS = [
         values: {
           type: 'object',
           description:
-            'Initial property values keyed by property Rem ID: { kind: "text", text } | { kind: "rem_reference", remId, aliasId? } | { kind: "clear" }',
+            'Initial property values keyed by property Rem ID: { kind: "text", text, literal? } | { kind: "rem_reference", remId, aliasId? } | { kind: "clear" }',
           additionalProperties: {
             type: 'object',
           },
@@ -1625,6 +1630,11 @@ export const FALLBACK_TOOLS = [
             type: 'string',
           },
           description: 'Only return these property/column names (all if omitted)',
+        },
+        schemaOnly: {
+          type: 'boolean',
+          description:
+            'When true, skip fetching table rows and return only schema/columns (with child select options when present)',
         },
         timeoutMs: {
           type: 'number',

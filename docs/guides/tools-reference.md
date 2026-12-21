@@ -642,7 +642,7 @@ Property IDs are validated against the table's property children before writing.
 | `tableRemId` | string | Yes | Table Rem ID (from `remnote_create_table`) |
 | `title` | string | Yes | Row title |
 | `parentRemId` | string | No | Optional parent Rem ID |
-| `values` | object | No | Initial values keyed by property Rem ID: `{ kind: "text", text }`, `{ kind: "rem_reference", remId, aliasId? }`, or `{ kind: "clear" }` |
+| `values` | object | No | Initial values keyed by property Rem ID: `{ kind: "text", text, literal? }`, `{ kind: "rem_reference", remId, aliasId? }`, or `{ kind: "clear" }` |
 
 ## remnote_manage_portal
 
@@ -850,10 +850,10 @@ Set or clear a tag/table property value on a Rem using exact IDs.
 | `remId` | string | Yes | Rem ID whose property value should change |
 | `tagRemId` | string | Yes | Exact tag/table Rem ID that owns the property |
 | `propertyRemId` | string | Yes | Exact property Rem ID under the tag/table Rem |
-| `value` | object | Yes | `{ kind: "text", text }`, `{ kind: "rem_reference", remId, aliasId? }`, or `{ kind: "clear" }` |
+| `value` | object | Yes | `{ kind: "text", text, literal? }`, `{ kind: "rem_reference", remId, aliasId? }`, or `{ kind: "clear" }` |
 
-The bridge verifies that `propertyRemId` is a property child of `tagRemId`, adds the tag idempotently to `remId`, and
-then writes the property value. For single-select and multi-select properties, pass the option Rem ID through
+The bridge verifies that `propertyRemId` is a property child of `tagRemId` (O(1) via `findOne` + parent + `isProperty()`), adds the tag idempotently to `remId`, and
+then writes the property value. Pass `literal: true` on text values to store exact text verbatim without markdown parsing (preserving blanks like `______` and `*asterisks*`). For single-select and multi-select properties, pass the option Rem ID through
 `value.kind: "rem_reference"`. To reference a specific alias of a Rem instead of its primary name, pass
 `value.aliasId` (the alias Rem ID); the bridge verifies it belongs to the referenced Rem. Text values also support
 `[[id:<remId>]]` for exact inline references.
@@ -941,6 +941,7 @@ Read an Advanced Table by exact title or Rem ID and return structured column and
 | `limit` | number | No | Maximum rows to return (1-150, default: 50) |
 | `offset` | number | No | Zero-based row offset for pagination (default: 0) |
 | `propertyFilter` | string[] | No | Only include these property/column names |
+| `schemaOnly` | boolean | No | Skip fetching rows and return column IDs, types, and child select `options: [{ optionId, name }]` |
 
 Provide exactly one of `tableTitle` or `tableRemId`.
 

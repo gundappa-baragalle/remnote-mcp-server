@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.0] - 2026-12-21
+
+### Added
+
+- Support `literal: true` on `remnote_set_property` / `remnote_create_table_row` text values (`--literal` on
+  `remnote-cli set-property --value`) to store exact text verbatim without markdown parsing (preserving blanks like
+  `______` and `*asterisks*`).
+- Add bulk `remnote-cli set-properties --file <path> [--tag-id <id>] [--dry-run] [--progress] [--timeout-ms <ms>]`
+  over a single MCP session (local `SetPropertySchema` validation in `--dry-run`, sequential updates continuing past
+  per-item failures, stderr progress lines, exit `1` on any invalid/failed item).
+- Support `schemaOnly: true` on `remnote_read_table` / `--schema-only` on `remnote-cli read-table` to skip fetching
+  rows and return column metadata (including child select `options: [{ optionId, name }]`) even on multi-thousand-row
+  tables.
+- Add `--skip-existing` (paging `list_children` with `limit: 150` matching `ListChildrenSchema`, deduplicating against
+  direct child titles under `--parent-id` or `<table-rem-id>` and earlier rows in the same batch) and `--progress`
+  (stderr progress lines keeping stdout clean) to `remnote-cli create-table-rows`.
+- Expose optional `isTable: true` on `remnote_read_note`, `remnote_get_daily_doc`, `remnote_search`,
+  `remnote_search_by_tag`, and `remnote_list_children` (standard/full views) plus `[table]` / `Table: true` in CLI
+  `--text` output. Reflects RemNote SDK `rem.isTable()`, which marks the visual table portal Rem (`remType: "portal"`),
+  not the canonical table tag Rem (`tableRemId`).
+- Add `--timeout-ms <ms>` across every bridge-backed CLI command (`addTimeoutOption` in `arg-utils.ts`) and a unit
+  test enforcing parity with `ALL_TOOLS`.
+- Bump `remnote_get_playbook` to `1.20.0`, regenerate MCPB metadata, and update `AGENTS.md`, `skills/remnote/SKILL.md`,
+  `docs/guides/tools-reference.md`, and `docs/guides/remnote-cli-command-reference.md`.
+
 ## [0.24.1] - 2026-12-21
 
 ### Changed

@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import { createCommandClient } from '../client/command-client.js';
 import { formatResult, formatError, type OutputFormat } from '../output/formatter.js';
 import { EXIT } from '../config.js';
-import { validateNotFlag } from './arg-utils.js';
+import { addTimeoutOption, validateNotFlag } from './arg-utils.js';
 
 function formatPlanState(data: unknown): string {
   const r = data as {
@@ -57,29 +57,31 @@ export function registerPlanPreviewCommand(program: Command): void {
     .description('Preview a reversible move plan and save a local plan receipt (no RemNote writes)')
     .requiredOption('--new-parent-id <id>', 'Destination parent Rem ID', validate)
     .option('--position <position>', 'Placement: first, last, before, or after', validate)
-    .option('--sibling-rem-id <id>', 'Sibling Rem ID required for before/after', validate)
-    .action(async (remId: string, opts) => {
-      const payload: Record<string, unknown> = {
-        remId,
-        newParentRemId: opts.newParentId,
+    .option('--sibling-rem-id <id>', 'Sibling Rem ID required for before/after', validate);
+
+  addTimeoutOption(subprogram).action(async (remId: string, opts) => {
+    const payload: Record<string, unknown> = {
+      remId,
+      newParentRemId: opts.newParentId,
+    };
+    if (opts.position) payload.position = opts.position;
+    if (opts.siblingRemId) payload.siblingRemId = opts.siblingRemId;
+    if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+    await runPlanAction(program, 'plan_preview', payload, (data) => {
+      const r = data as {
+        planId?: string;
+        title?: string;
+        remId?: string;
+        oldParentRemId?: string;
+        newParentRemId?: string;
+        beforeOrders?: Array<{ parentRemId: string; order: string[] }>;
+        afterOrders?: Array<{ parentRemId: string; order: string[] }>;
       };
-      if (opts.position) payload.position = opts.position;
-      if (opts.siblingRemId) payload.siblingRemId = opts.siblingRemId;
-      await runPlanAction(program, 'plan_preview', payload, (data) => {
-        const r = data as {
-          planId?: string;
-          title?: string;
-          remId?: string;
-          oldParentRemId?: string;
-          newParentRemId?: string;
-          beforeOrders?: Array<{ parentRemId: string; order: string[] }>;
-          afterOrders?: Array<{ parentRemId: string; order: string[] }>;
-        };
-        const order = (groups?: Array<{ parentRemId: string; order: string[] }>) =>
-          (groups ?? []).map((g) => `${g.parentRemId}=[${g.order.join(', ')}]`).join(' ');
-        return `Plan ${r.planId ?? '?'}: move ${r.title ?? r.remId ?? remId} (${r.remId ?? remId}) ${r.oldParentRemId ?? '?'} -> ${r.newParentRemId ?? opts.newParentId}\nbefore: ${order(r.beforeOrders)}\nafter: ${order(r.afterOrders)}`;
-      });
+      const order = (groups?: Array<{ parentRemId: string; order: string[] }>) =>
+        (groups ?? []).map((g) => `${g.parentRemId}=[${g.order.join(', ')}]`).join(' ');
+      return `Plan ${r.planId ?? '?'}: move ${r.title ?? r.remId ?? remId} (${r.remId ?? remId}) ${r.oldParentRemId ?? '?'} -> ${r.newParentRemId ?? opts.newParentId}\nbefore: ${order(r.beforeOrders)}\nafter: ${order(r.afterOrders)}`;
     });
+  });
 }
 
 function parseIdListOption(value: string, flag: string): string[] {
@@ -113,86 +115,96 @@ export function registerPlanReorderCommand(program: Command): void {
       '--subset-ids <ids>',
       'Subset of direct children to reorder/sort in their existing slots (comma-separated)',
       validate
-    )
-    .action(async (parentId: string, opts) => {
-      try {
-        const hasOrder = opts.order !== undefined;
-        const hasSort = opts.sortBy !== undefined;
-        if (hasOrder === hasSort) {
-          throw new Error('Provide exactly one of --order or --sort-by for plan-reorder.');
-        }
-        if (hasOrder && (opts.direction !== undefined || opts.propertyRemId !== undefined)) {
-          throw new Error(
-            '--direction and --property-rem-id are only valid with --sort-by for plan-reorder.'
-          );
-        }
-        if (hasSort && opts.sortBy === 'property' && !opts.propertyRemId) {
-          throw new Error('--property-rem-id is required when --sort-by is property.');
-        }
-        if (hasSort && opts.sortBy !== 'property' && opts.propertyRemId !== undefined) {
-          throw new Error('--property-rem-id is only valid when --sort-by is property.');
-        }
-        const payload: Record<string, unknown> = {
-          action: 'reorder',
-          parentRemId: parentId,
-        };
-        if (opts.order !== undefined) {
-          payload.order = parseIdListOption(opts.order, '--order');
-        } else {
-          const sort: Record<string, unknown> = { by: opts.sortBy };
-          if (opts.direction !== undefined) sort.direction = opts.direction;
-          if (opts.propertyRemId !== undefined) sort.propertyRemId = opts.propertyRemId;
-          payload.sort = sort;
-        }
-        if (opts.subsetIds !== undefined) {
-          payload.subsetRemIds = parseIdListOption(opts.subsetIds, '--subset-ids');
-        }
-        await runPlanAction(program, 'plan_preview', payload, (data) => {
-          const r = data as {
-            planId?: string;
-            parentRemId?: string;
-            beforeOrders?: Array<{ parentRemId: string; order: string[] }>;
-            afterOrders?: Array<{ parentRemId: string; order: string[] }>;
-            moves?: Array<{ remId: string; position: string; siblingRemId?: string }>;
-          };
-          const order = (groups?: Array<{ parentRemId: string; order: string[] }>) =>
-            (groups ?? []).map((g) => `${g.parentRemId}=[${g.order.join(', ')}]`).join(' ');
-          return `Plan ${r.planId ?? '?'}: reorder ${r.parentRemId ?? parentId}\nbefore: ${order(r.beforeOrders)}\nafter: ${order(r.afterOrders)}\nmoves: ${(r.moves ?? []).length}`;
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        const globalOpts = program.opts();
-        const format: OutputFormat = globalOpts.text ? 'text' : 'json';
-        console.error(formatError(message, format));
-        process.exit(EXIT.ERROR);
+    );
+
+  addTimeoutOption(subprogram).action(async (parentId: string, opts) => {
+    try {
+      const hasOrder = opts.order !== undefined;
+      const hasSort = opts.sortBy !== undefined;
+      if (hasOrder === hasSort) {
+        throw new Error('Provide exactly one of --order or --sort-by for plan-reorder.');
       }
-    });
+      if (hasOrder && (opts.direction !== undefined || opts.propertyRemId !== undefined)) {
+        throw new Error(
+          '--direction and --property-rem-id are only valid with --sort-by for plan-reorder.'
+        );
+      }
+      if (hasSort && opts.sortBy === 'property' && !opts.propertyRemId) {
+        throw new Error('--property-rem-id is required when --sort-by is property.');
+      }
+      if (hasSort && opts.sortBy !== 'property' && opts.propertyRemId !== undefined) {
+        throw new Error('--property-rem-id is only valid when --sort-by is property.');
+      }
+      const payload: Record<string, unknown> = {
+        action: 'reorder',
+        parentRemId: parentId,
+      };
+      if (opts.order !== undefined) {
+        payload.order = parseIdListOption(opts.order, '--order');
+      } else {
+        const sort: Record<string, unknown> = { by: opts.sortBy };
+        if (opts.direction !== undefined) sort.direction = opts.direction;
+        if (opts.propertyRemId !== undefined) sort.propertyRemId = opts.propertyRemId;
+        payload.sort = sort;
+      }
+      if (opts.subsetIds !== undefined) {
+        payload.subsetRemIds = parseIdListOption(opts.subsetIds, '--subset-ids');
+      }
+      if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+      await runPlanAction(program, 'plan_preview', payload, (data) => {
+        const r = data as {
+          planId?: string;
+          parentRemId?: string;
+          beforeOrders?: Array<{ parentRemId: string; order: string[] }>;
+          afterOrders?: Array<{ parentRemId: string; order: string[] }>;
+          moves?: Array<{ remId: string; position: string; siblingRemId?: string }>;
+        };
+        const order = (groups?: Array<{ parentRemId: string; order: string[] }>) =>
+          (groups ?? []).map((g) => `${g.parentRemId}=[${g.order.join(', ')}]`).join(' ');
+        return `Plan ${r.planId ?? '?'}: reorder ${r.parentRemId ?? parentId}\nbefore: ${order(r.beforeOrders)}\nafter: ${order(r.afterOrders)}\nmoves: ${(r.moves ?? []).length}`;
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const globalOpts = program.opts();
+      const format: OutputFormat = globalOpts.text ? 'text' : 'json';
+      console.error(formatError(message, format));
+      process.exit(EXIT.ERROR);
+    }
+  });
 }
 
 export function registerPlanApplyCommand(program: Command): void {
-  const subprogram = program.command('plan-apply <plan-id>');
+  const subprogram = program
+    .command('plan-apply <plan-id>')
+    .description('Apply a saved plan by ID (rejects stale plans; verifies after)');
 
-  subprogram
-    .description('Apply a saved plan by ID (rejects stale plans; verifies after)')
-    .action(async (planId: string) => {
-      await runPlanAction(program, 'plan_apply', { planId }, formatPlanState);
-    });
+  addTimeoutOption(subprogram).action(async (planId: string, opts) => {
+    const payload: Record<string, unknown> = { planId };
+    if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+    await runPlanAction(program, 'plan_apply', payload, formatPlanState);
+  });
 }
 
 export function registerPlanVerifyCommand(program: Command): void {
-  const subprogram = program.command('plan-verify <plan-id>');
+  const subprogram = program
+    .command('plan-verify <plan-id>')
+    .description('Verify a saved plan state (read-only)');
 
-  subprogram.description('Verify a saved plan state (read-only)').action(async (planId: string) => {
-    await runPlanAction(program, 'plan_verify', { planId }, formatPlanState);
+  addTimeoutOption(subprogram).action(async (planId: string, opts) => {
+    const payload: Record<string, unknown> = { planId };
+    if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+    await runPlanAction(program, 'plan_verify', payload, formatPlanState);
   });
 }
 
 export function registerPlanUndoCommand(program: Command): void {
-  const subprogram = program.command('plan-undo <plan-id>');
+  const subprogram = program
+    .command('plan-undo <plan-id>')
+    .description('Undo an applied plan by ID (restores original order; refuses diverged states)');
 
-  subprogram
-    .description('Undo an applied plan by ID (restores original order; refuses diverged states)')
-    .action(async (planId: string) => {
-      await runPlanAction(program, 'plan_undo', { planId }, formatPlanState);
-    });
+  addTimeoutOption(subprogram).action(async (planId: string, opts) => {
+    const payload: Record<string, unknown> = { planId };
+    if (opts.timeoutMs !== undefined) payload.timeoutMs = opts.timeoutMs;
+    await runPlanAction(program, 'plan_undo', payload, formatPlanState);
+  });
 }
