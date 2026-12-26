@@ -932,11 +932,25 @@ describe('P1 tool schemas', () => {
   it('should validate set_rich_text raw elements', () => {
     const parsed = SetRichTextSchema.parse({
       remId: 'rem-1',
-      richText: ['plain', { i: 'm', text: 'bold', b: true, h: 3 }],
+      richText: [
+        'plain',
+        { i: 'm', text: 'bold', b: true, h: 3 },
+        { i: 'm', text: '1', sup: true, qId: 'fn_1' },
+        { i: 'm', text: 'docs', qId: 'https://example.com/docs' },
+      ],
     });
-    expect(parsed.richText).toHaveLength(2);
+    expect(parsed.richText).toHaveLength(4);
     expect(() =>
       SetRichTextSchema.parse({ remId: 'rem-1', richText: [{ i: 'm', text: 'x', cId: 'bad' }] })
+    ).toThrow();
+    expect(() =>
+      SetRichTextSchema.parse({
+        remId: 'rem-1',
+        richText: [{ i: 'm', text: 'x', url: 'https://example.com', qId: 'fn_1' }],
+      })
+    ).toThrow('Cannot specify both url and qId');
+    expect(() =>
+      SetRichTextSchema.parse({ remId: 'rem-1', richText: [{ i: 'm', text: 'x', qId: '' }] })
     ).toThrow();
     expect(() => SetRichTextSchema.parse({ remId: 'rem-1', richText: [] })).toThrow();
   });

@@ -2090,7 +2090,7 @@ export const QUERY_CARDS_TOOL = {
 export const SET_RICH_TEXT_TOOL = {
   name: 'remnote_set_rich_text',
   description:
-    'Replace a non-card Rem\'s text with validated raw rich-text elements: plain strings (may contain newlines for multi-line Rems) and formatted text elements { i:"m", text, b/l/u/code/sup/sub/h/tc/url/language }. Refuses Rems holding flashcard data (back text, cloze, occlusion).',
+    'Replace a non-card Rem\'s text with validated raw rich-text elements: plain strings (may contain newlines for multi-line Rems) and formatted text elements { i:"m", text, b/l/u/code/sup/sub/h/tc/url/qId/language } where qId accepts an http(s) URL or an existing target Rem ID for an internal bullet link (cannot be combined with url). Refuses Rems holding flashcard data (back text, cloze, occlusion).',
   inputSchema: {
     type: 'object' as const,
     properties: {
@@ -2115,6 +2115,11 @@ export const SET_RICH_TEXT_TOOL = {
                 h: {},
                 tc: {},
                 url: { type: 'string' },
+                qId: {
+                  type: 'string',
+                  description:
+                    'Inline link target: http(s) URL or existing Rem ID (cannot be combined with url)',
+                },
                 language: { type: 'string' },
               },
               required: ['i', 'text'],
