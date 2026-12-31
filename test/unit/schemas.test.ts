@@ -1117,12 +1117,23 @@ describe('CreateMultipleChoiceSchema and CreateMultipleChoiceBatchSchema', () =>
     ).toThrow('out of range');
   });
 
-  it('should validate batch MCQ items between 1 and 50', () => {
+  it('should validate batch MCQ items between 1 and 50 and defer per-item validation to the handler', () => {
     const parsed = CreateMultipleChoiceBatchSchema.parse({
       parentRemId: 'parent-1',
-      items: [{ question: 'Q1', options: [{ text: 'A' }, { text: 'B' }], correctOption: 0 }],
+      items: [
+        { question: 'Q1', options: [{ text: 'A' }, { text: 'B' }], correctOption: 0 },
+        { question: 'Bad', options: [{ text: 'A' }, { text: 'B' }], correctOption: 5 },
+      ],
     });
-    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items).toHaveLength(2);
     expect(() => CreateMultipleChoiceBatchSchema.parse({ items: [] })).toThrow();
+    expect(() =>
+      CreateMultipleChoiceBatchSchema.parse({
+        items: Array.from({ length: 51 }, () => ({ question: 'Q' })),
+      })
+    ).toThrow();
+    expect(() =>
+      CreateMultipleChoiceBatchSchema.parse({ items: [{ question: 'Q' }], extra: true })
+    ).toThrow();
   });
 });
