@@ -542,14 +542,14 @@ describe('Tool Registration', () => {
     expect(mockServer.hasHandler(ListToolsRequestSchema)).toBe(true);
   });
 
-  it('should return all 34 tools in list', async () => {
+  it('should return all 35 tools in list', async () => {
     registerAllTools(mockServer as never, mockWsServer as never, createMockLogger());
 
     const result = (await mockServer.callHandler(ListToolsRequestSchema, {})) as {
       tools: unknown[];
     };
 
-    expect(result.tools).toHaveLength(34);
+    expect(result.tools).toHaveLength(35);
   });
 
   it('should advertise timeoutMs on bridge-backed tool inputs only', () => {
@@ -1595,7 +1595,7 @@ describe('Tool Handlers - get_playbook', () => {
       params: { name: 'remnote_get_playbook', arguments: {} },
     })) as ToolSuccessResult;
 
-    expect(result.structuredContent?.playbookVersion).toBe('1.20.0');
+    expect(result.structuredContent?.playbookVersion).toBe('1.21.0');
     expect(Array.isArray(result.structuredContent?.decisionTree)).toBe(true);
     expect((result.structuredContent?.decisionTree as unknown[])?.length).toBeGreaterThan(0);
     expect(result.structuredContent?.decisionTree).toContain(
@@ -2077,6 +2077,77 @@ describe('Tool Handlers - P1 capabilities', () => {
     })) as ToolSuccessResult;
     expect(invalid.isError).toBe(true);
     expect(mockWsServer.sendRequest).not.toHaveBeenCalled();
+  });
+
+  it('should warn when remnote_create_note content looks like lettered MCQ options and pass through rootRemId/parentRemIds', async () => {
+    mockWsServer.sendRequest.mockResolvedValueOnce({
+      remIds: ['root-1', 'opt-a', 'opt-b'],
+      titles: ['Q1', '(a) One', '(b) Two'],
+      rootRemId: 'root-1',
+      parentRemIds: [null, 'root-1', 'root-1'],
+    });
+    const res = (await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_create_note',
+        arguments: { title: 'Q1', content: '- (a) One\n- (b) Two' },
+      },
+    })) as ToolSuccessResult;
+    expect(res.isError).toBeUndefined();
+    expect(res.structuredContent).toMatchObject({
+      rootRemId: 'root-1',
+      parentRemIds: [null, 'root-1', 'root-1'],
+    });
+    expect((res.structuredContent?.warnings as string[])?.[0]).toContain(
+      'remnote_create_multiple_choice'
+    );
+  });
+
+  it('should execute remnote_create_multiple_choice_batch sequentially and isolate per-item failures', async () => {
+    mockWsServer.sendRequest
+      .mockResolvedValueOnce({
+        questionRemId: 'q-1',
+        title: 'Q1',
+        optionRemIds: ['o-1', 'o-2'],
+        correctOptionId: 'o-1',
+        correctOptionText: 'A',
+      })
+      .mockRejectedValueOnce(new Error('Simulated failure'))
+      .mockResolvedValueOnce({
+        questionRemId: 'q-3',
+        title: 'Q3',
+        optionRemIds: ['o-3', 'o-4'],
+        correctOptionId: 'o-3',
+        correctOptionText: 'Y',
+      });
+
+    const res = (await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_create_multiple_choice_batch',
+        arguments: {
+          parentRemId: 'quiz-parent',
+          items: [
+            { question: 'Q1', options: [{ text: 'A' }, { text: 'B' }], correctOption: 0 },
+            { question: 'Q2', options: [{ text: 'C' }, { text: 'D' }], correctOption: '1' },
+            { question: 'Q3', options: [{ text: 'X' }, { text: 'Y' }], correctOption: 1 },
+          ],
+        },
+      },
+    })) as ToolSuccessResult;
+
+    expect(mockWsServer.sendRequest).toHaveBeenCalledTimes(3);
+    expect(mockWsServer.sendRequest).toHaveBeenNthCalledWith(1, 'create_multiple_choice', {
+      question: 'Q1',
+      options: [{ text: 'A' }, { text: 'B' }],
+      correctOption: 0,
+      parentRemId: 'quiz-parent',
+    });
+    expect(res.structuredContent).toMatchObject({ total: 3, succeeded: 2, failed: 1 });
+    expect(
+      (res.structuredContent?.created as Array<{ index: number }>).map((c) => c.index)
+    ).toEqual([0, 2]);
+    expect(res.structuredContent?.failures).toEqual([
+      { index: 1, question: 'Q2', error: 'Simulated failure' },
+    ]);
   });
 
   it('should reject invalid image size scope combinations and invalid rich text elements', async () => {

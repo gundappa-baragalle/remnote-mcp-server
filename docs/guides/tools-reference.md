@@ -696,6 +696,9 @@ Rems) and `{ i: "m", text, b/l/u/code/sup/sub/h/tc/url/qId/language }` formatted
 `http(s)` URL or an existing target Rem ID for an internal bullet link; cannot be combined with `url`). Refuses Rems
 holding flashcard data (back text, cloze `cId`, or occlusion blocks).
 
+Verified `tc` text color values (RemNote SDK `0.0.46` `RemColor`): `0` = clear/default, `1` = Red, `2` = Orange,
+`3` = Yellow, `4` = Green, **`5` = Purple**, **`6` = Blue**, `7` = Gray, `8` = Brown, `9` = Pink.
+
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `remId` | string | Yes | Rem ID whose text should be replaced |

@@ -21,6 +21,8 @@ import {
   SetRemFeaturesSchema,
   CreateTableSchema,
   CreateTableRowSchema,
+  CreateMultipleChoiceSchema,
+  CreateMultipleChoiceBatchSchema,
   ManagePortalSchema,
   CreateLinkRemSchema,
   QueryCardsSchema,
@@ -1080,5 +1082,47 @@ describe('TimeoutMsSchema coverage', () => {
 
   it('should reject timeoutMs above 180000 on any schema', () => {
     expect(() => UpdateNoteSchema.parse({ remId: 'r', title: 'T', timeoutMs: 180001 })).toThrow();
+  });
+});
+
+describe('CreateMultipleChoiceSchema and CreateMultipleChoiceBatchSchema', () => {
+  it('should accept integer indexes, numeric strings as fallback, and exact text precedence', () => {
+    expect(
+      CreateMultipleChoiceSchema.parse({
+        question: 'Line 1\nLine 2',
+        options: [{ text: 'Alpha' }, { text: 'Beta' }],
+        correctOption: 1,
+      }).correctOption
+    ).toBe(1);
+    expect(
+      CreateMultipleChoiceSchema.parse({
+        question: 'Pick Beta',
+        options: [{ text: 'Alpha' }, { text: 'Beta' }],
+        correctOption: '1',
+      }).correctOption
+    ).toBe('1');
+    expect(
+      CreateMultipleChoiceSchema.parse({
+        question: 'Literal number option',
+        options: [{ text: '1' }, { text: '2' }],
+        correctOption: '1',
+      }).correctOption
+    ).toBe('1');
+    expect(() =>
+      CreateMultipleChoiceSchema.parse({
+        question: 'Out of range numeric string',
+        options: [{ text: 'Alpha' }, { text: 'Beta' }],
+        correctOption: '5',
+      })
+    ).toThrow('out of range');
+  });
+
+  it('should validate batch MCQ items between 1 and 50', () => {
+    const parsed = CreateMultipleChoiceBatchSchema.parse({
+      parentRemId: 'parent-1',
+      items: [{ question: 'Q1', options: [{ text: 'A' }, { text: 'B' }], correctOption: 0 }],
+    });
+    expect(parsed.items).toHaveLength(1);
+    expect(() => CreateMultipleChoiceBatchSchema.parse({ items: [] })).toThrow();
   });
 });

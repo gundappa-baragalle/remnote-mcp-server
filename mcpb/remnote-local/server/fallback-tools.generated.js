@@ -3,7 +3,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_create_note',
     description:
-      'Create a new note in RemNote with optional content, parent, exact tag Rem IDs, and real aliases on an explicit title/root Rem. Supports hierarchical markdown, flashcard syntax (e.g. "- Term :: Definition"), and exact inline Rem references as [[id:<remId>]]. At least one of title or content must be provided. Recommended preflight once per session: remnote_status.',
+      'Create a new note in RemNote with optional content, parent, exact tag Rem IDs, and real aliases on an explicit title/root Rem. Supports hierarchical markdown, basic flashcard syntax (e.g. "- Term :: Definition"), and exact inline Rem references as [[id:<remId>]]. Note: markdown creates plain bullets, NOT native multiple-choice cards — use remnote_create_multiple_choice (or remnote_create_multiple_choice_batch) for MCQs. At least one of title or content must be provided. Recommended preflight once per session: remnote_status.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -15,7 +15,7 @@ export const FALLBACK_TOOLS = [
         content: {
           type: 'string',
           description:
-            'Content as plain text, child bullets, or hierarchical markdown. Use [[id:<remId>]] for exact Rem references.',
+            'Content as plain text, child bullets, or hierarchical markdown. Use [[id:<remId>]] for exact Rem references. For native multiple-choice cards use remnote_create_multiple_choice instead of lettered markdown options.',
         },
         parentId: {
           type: 'string',
@@ -354,7 +354,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_update_note',
     description:
-      'Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, optional text highlighting, typed rich text front/back composition, direct card-hint editing (frontCardHint/backCardHint set or null/empty clear), or merging another Rem into this one. The title supports exact Rem references as [[id:<remId>]].',
+      'Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, optional text highlighting, typed rich text front/back composition (text tokens may contain \\n soft line breaks), direct card-hint editing (frontCardHint/backCardHint set or null/empty clear), or merging another Rem into this one. Existing card hints are preserved automatically when replacing title, richText, or richTextBack without passing the corresponding hint field explicitly. The title supports exact Rem references as [[id:<remId>]].',
     inputSchema: {
       type: 'object',
       properties: {
@@ -478,7 +478,7 @@ export const FALLBACK_TOOLS = [
             ],
           },
           description:
-            'Set the front text from typed tokens (text, exact Rem reference, http(s) image, http(s) link, code). Cannot be combined with title',
+            'Set the front text from typed tokens (text — may contain \\n soft line breaks, exact Rem reference, http(s) image, http(s) link, code). Preserves existing card hints unless frontCardHint/backCardHint is passed explicitly. Cannot be combined with title',
         },
         richTextBack: {
           type: 'array',
@@ -568,7 +568,8 @@ export const FALLBACK_TOOLS = [
               },
             ],
           },
-          description: 'Set the back text (flashcard answer side) from typed tokens',
+          description:
+            'Set the back text (flashcard answer side) from typed tokens (text tokens may contain \\n). Preserves existing frontCardHint unless passed explicitly',
         },
         frontCardHint: {
           type: ['string', 'null'],
@@ -1069,7 +1070,8 @@ export const FALLBACK_TOOLS = [
       properties: {
         question: {
           type: 'string',
-          description: 'Question text (markdown supported, including [[id:<remId>]] references)',
+          description:
+            'Question text (markdown and \\n soft line breaks supported, including [[id:<remId>]] references)',
         },
         options: {
           type: 'array',
@@ -1081,7 +1083,7 @@ export const FALLBACK_TOOLS = [
               text: {
                 type: 'string',
                 description:
-                  'Option label (markdown supported, including [[id:<remId>]] references)',
+                  'Option label (markdown and \\n supported, including [[id:<remId>]] references)',
               },
               rationale: {
                 type: 'string',
@@ -1104,7 +1106,7 @@ export const FALLBACK_TOOLS = [
             },
           ],
           description:
-            '0-based index into options OR exact option text; placed first in RemNote (default correct answer)',
+            '0-based integer index into options (preferred), exact option text, or a canonical non-negative numeric string (e.g. "1") when no option text matches literally; placed first in RemNote (default correct answer)',
         },
         parentRemId: {
           type: 'string',
@@ -1120,7 +1122,8 @@ export const FALLBACK_TOOLS = [
         },
         explanation: {
           type: 'string',
-          description: 'Optional Extra Card Detail explanation child under the question',
+          description:
+            'Optional Extra Card Detail explanation child under the question (\\n supported)',
         },
         frontCardHint: {
           type: 'string',
@@ -1133,6 +1136,115 @@ export const FALLBACK_TOOLS = [
         },
       },
       required: ['question', 'options', 'correctOption'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remnote_create_multiple_choice_batch',
+    description:
+      'Create up to 50 native RemNote multiple-choice cards sequentially in one MCP call (cuts client round-trips while giving each card its own fresh per-call timeout and rollback). Continues past individual item failures and returns created cards plus per-item failures. Requires write operations.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        items: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 50,
+          description:
+            'Ordered list of MCQ definitions (same fields as remnote_create_multiple_choice)',
+          items: {
+            type: 'object',
+            properties: {
+              question: {
+                type: 'string',
+                description:
+                  'Question text (markdown and \\n soft line breaks supported, including [[id:<remId>]] references)',
+              },
+              options: {
+                type: 'array',
+                description:
+                  'Ordered list of at least 2 options with unique trimmed text: { text, rationale? }',
+                items: {
+                  type: 'object',
+                  properties: {
+                    text: {
+                      type: 'string',
+                      description:
+                        'Option label (markdown and \\n supported, including [[id:<remId>]] references)',
+                    },
+                    rationale: {
+                      type: 'string',
+                      description: 'Optional Extra Card Detail child attached under this option',
+                    },
+                  },
+                  required: ['text'],
+                  additionalProperties: false,
+                },
+                minItems: 2,
+              },
+              correctOption: {
+                oneOf: [
+                  {
+                    type: 'integer',
+                    minimum: 0,
+                  },
+                  {
+                    type: 'string',
+                  },
+                ],
+                description:
+                  '0-based integer index into options (preferred), exact option text, or a canonical non-negative numeric string (e.g. "1") when no option text matches literally; placed first in RemNote (default correct answer)',
+              },
+              parentRemId: {
+                type: 'string',
+                description: 'Optional parent Rem ID for the question',
+              },
+              tagRemIds: {
+                type: 'array',
+                items: {
+                  type: 'string',
+                },
+                description:
+                  'Optional exact tag Rem IDs to apply to the question Rem atomically (built-in powerup IDs route through addPowerup; slotted powerups t/cd/at attach without setting their slot value — use remnote_set_rem_features to populate todoStatus/codeLanguage/templateRemId)',
+              },
+              explanation: {
+                type: 'string',
+                description:
+                  'Optional Extra Card Detail explanation child under the question (\\n supported)',
+              },
+              frontCardHint: {
+                type: 'string',
+                description:
+                  'Optional hint shown on the MC card during practice (card-hint-back metadata; backCardHint is unsupported on forward-only MC cards)',
+              },
+              timeoutMs: {
+                type: 'number',
+                description:
+                  'Per-call bridge wait timeout in milliseconds (default: 60000, max: 180000)',
+              },
+            },
+            required: ['question', 'options', 'correctOption'],
+            additionalProperties: false,
+          },
+        },
+        parentRemId: {
+          type: 'string',
+          description: 'Default parent Rem ID for items that omit parentRemId',
+        },
+        tagRemIds: {
+          type: 'array',
+          items: {
+            type: 'string',
+          },
+          description: 'Default tag Rem IDs for items that omit tagRemIds',
+        },
+        timeoutMs: {
+          type: 'number',
+          description:
+            'Default per-card bridge wait timeout in milliseconds for items that omit timeoutMs (default: 60000, max: 180000)',
+        },
+      },
+      required: ['items'],
       additionalProperties: false,
     },
   },
@@ -1287,7 +1399,7 @@ export const FALLBACK_TOOLS = [
   {
     name: 'remnote_set_rich_text',
     description:
-      'Replace a non-card Rem\'s text with validated raw rich-text elements: plain strings (may contain newlines for multi-line Rems) and formatted text elements { i:"m", text, b/l/u/code/sup/sub/h/tc/url/qId/language } where qId accepts an http(s) URL or an existing target Rem ID for an internal bullet link (cannot be combined with url). Refuses Rems holding flashcard data (back text, cloze, occlusion).',
+      'Replace a non-card Rem\'s text with validated raw rich-text elements: plain strings (may contain newlines for multi-line Rems) and formatted text elements { i:"m", text, b/l/u/code/sup/sub/h/tc/url/qId/language } where qId accepts an http(s) URL or an existing target Rem ID for an internal bullet link (cannot be combined with url). Text color tc uses RemNote SDK RemColor: 0=clear/default, 1=Red, 2=Orange, 3=Yellow, 4=Green, 5=Purple, 6=Blue, 7=Gray, 8=Brown, 9=Pink (note: 5 is Purple, 6 is Blue). Refuses Rems holding flashcard data (back text, cloze, occlusion).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1332,7 +1444,10 @@ export const FALLBACK_TOOLS = [
                     type: 'boolean',
                   },
                   h: {},
-                  tc: {},
+                  tc: {
+                    description:
+                      'Text color from RemNote SDK RemColor: 0=clear/default, 1=Red, 2=Orange, 3=Yellow, 4=Green, 5=Purple, 6=Blue, 7=Gray, 8=Brown, 9=Pink (note: 5 is Purple, 6 is Blue)',
+                  },
                   url: {
                     type: 'string',
                   },

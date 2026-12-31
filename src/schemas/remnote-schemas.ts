@@ -73,7 +73,7 @@ export const CreateNoteSchema = z
       .string()
       .optional()
       .describe(
-        'Content as child bullets (markdown supported, including exact references as [[id:<remId>]]). Lines starting with /extra become Extra Card Detail powerup Rems; /hint lines nested under a card become card-hint metadata.'
+        'Content as child bullets (markdown supported, including exact references as [[id:<remId>]]). Lines starting with /extra become Extra Card Detail powerup Rems; /hint lines nested under a card become card-hint metadata. For native multiple-choice cards use remnote_create_multiple_choice (or remnote_create_multiple_choice_batch), not markdown options.'
       ),
     parentId: z.string().optional().describe('Parent Rem ID'),
     tagRemIds: z.array(z.string()).optional().describe('Exact tag Rem IDs to apply'),
@@ -762,7 +762,9 @@ export const CreateMultipleChoiceSchema = z
     question: z
       .string()
       .refine((v) => v.trim().length > 0, 'question must not be empty')
-      .describe('Question text (markdown supported, including [[id:<remId>]] references)'),
+      .describe(
+        'Question text (markdown and \\n soft line breaks supported, including [[id:<remId>]] references)'
+      ),
     options: z
       .array(MultipleChoiceOptionSchema)
       .min(2, 'options must contain at least 2 entries')
@@ -770,7 +772,7 @@ export const CreateMultipleChoiceSchema = z
     correctOption: z
       .union([z.number().int().min(0), z.string().min(1)])
       .describe(
-        '0-based index into options OR exact option text; placed first in RemNote (default correct answer)'
+        '0-based integer index into options (preferred), exact option text, or a canonical non-negative numeric string (e.g. "1") when no option text matches literally; placed first in RemNote (default correct answer)'
       ),
     parentRemId: z.string().min(1).optional().describe('Optional parent Rem ID for the question'),
     tagRemIds: z
@@ -783,7 +785,7 @@ export const CreateMultipleChoiceSchema = z
       .string()
       .refine((v) => v.trim().length > 0, 'explanation must not be empty')
       .optional()
-      .describe('Optional Extra Card Detail explanation child under the question'),
+      .describe('Optional Extra Card Detail explanation child under the question (\\n supported)'),
     frontCardHint: z
       .string()
       .refine((v) => v.trim().length > 0, 'frontCardHint must not be empty')
@@ -822,7 +824,16 @@ export const CreateMultipleChoiceSchema = z
     } else {
       const target = value.correctOption.trim();
       const matches = trimmedTexts.filter((text) => text === target).length;
-      if (matches !== 1) {
+      if (matches === 0 && /^\d+$/.test(target)) {
+        const parsedIndex = Number.parseInt(target, 10);
+        if (!Number.isSafeInteger(parsedIndex) || parsedIndex >= value.options.length) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `correctOption index "${target}" is out of range (expected 0..${value.options.length - 1})`,
+            path: ['correctOption'],
+          });
+        }
+      } else if (matches !== 1) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: `correctOption "${target}" must match exactly one option text (found ${matches})`,
@@ -831,6 +842,26 @@ export const CreateMultipleChoiceSchema = z
       }
     }
   });
+
+export const CreateMultipleChoiceBatchSchema = z
+  .object({
+    items: z
+      .array(CreateMultipleChoiceSchema)
+      .min(1, 'items must contain at least 1 MCQ definition')
+      .max(50, 'items may contain at most 50 MCQ definitions per call')
+      .describe('Ordered list of multiple-choice questions to create sequentially'),
+    parentRemId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('Default parent Rem ID for items that omit parentRemId'),
+    tagRemIds: z
+      .array(z.string().refine((v) => v.trim().length > 0, 'tagRemId must not be empty'))
+      .optional()
+      .describe('Default tag Rem IDs for items that omit tagRemIds'),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict();
 
 export const ManagePortalSchema = z
   .object({
@@ -977,7 +1008,12 @@ const RawRichTextElementSchema = z
     sup: z.boolean().optional(),
     sub: z.boolean().optional(),
     h: z.union([z.string(), z.number()]).optional(),
-    tc: z.union([z.string(), z.number()]).optional(),
+    tc: z
+      .union([z.string(), z.number()])
+      .optional()
+      .describe(
+        'Text color from RemNote SDK RemColor: 0=clear/default, 1=Red, 2=Orange, 3=Yellow, 4=Green, 5=Purple, 6=Blue, 7=Gray, 8=Brown, 9=Pink (note: 5 is Purple, 6 is Blue)'
+      ),
     url: z.string().optional(),
     qId: z.string().min(1).optional(),
     language: z.string().optional(),
@@ -997,7 +1033,7 @@ export const SetRichTextSchema = z
       .array(z.union([z.string(), RawRichTextElementSchema]))
       .min(1)
       .describe(
-        'Raw rich-text elements: plain strings (may contain newlines) or { i:"m", text, b/l/u/code/sup/sub/h/tc/url/qId/language }'
+        'Raw rich-text elements: plain strings (may contain newlines) or { i:"m", text, b/l/u/code/sup/sub/h/tc/url/qId/language } (tc RemColor: 0=clear, 1=Red, 2=Orange, 3=Yellow, 4=Green, 5=Purple, 6=Blue, 7=Gray, 8=Brown, 9=Pink)'
       ),
     timeoutMs: TimeoutMsSchema,
   })

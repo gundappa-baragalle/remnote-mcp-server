@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "remnote-local",
   "display_name": "RemNote Local",
-  "version": "0.25.1",
+  "version": "0.26.0",
   "description": "Use a locally running RemNote MCP Server from Claude Desktop or Cowork without a public HTTPS tunnel.",
   "long_description": "RemNote Local is a Claude Desktop extension that exposes RemNote MCP tools over stdio and forwards calls to a local remnote-mcp-server Streamable HTTP endpoint. It can also be used by Claude Cowork in Claude Desktop when desktop extensions are enabled. Start remnote-mcp-server and keep the RemNote Automation Bridge plugin connected before using the tools.",
   "author": { "name": "Robert Spiegel", "email": "nightingale7@gmail.com" },
@@ -22,7 +22,7 @@
   "tools": [
     {
       "name": "remnote_create_note",
-      "description": "Create a new note in RemNote with optional content, parent, exact tag Rem IDs, and real aliases on an explicit title/root Rem. Supports hierarchical markdown, flashcard syntax (e.g. \"- Term :: Definition\"), and exact inline Rem references as [[id:<remId>]]. At least one of title or content must be provided. Recommended preflight once per session: remnote_status."
+      "description": "Create a new note in RemNote with optional content, parent, exact tag Rem IDs, and real aliases on an explicit title/root Rem. Supports hierarchical markdown, basic flashcard syntax (e.g. \"- Term :: Definition\"), and exact inline Rem references as [[id:<remId>]]. Note: markdown creates plain bullets, NOT native multiple-choice cards — use remnote_create_multiple_choice (or remnote_create_multiple_choice_batch) for MCQs. At least one of title or content must be provided. Recommended preflight once per session: remnote_status."
     },
     {
       "name": "remnote_search",
@@ -50,7 +50,7 @@
     },
     {
       "name": "remnote_update_note",
-      "description": "Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, optional text highlighting, typed rich text front/back composition, direct card-hint editing (frontCardHint/backCardHint set or null/empty clear), or merging another Rem into this one. The title supports exact Rem references as [[id:<remId>]]."
+      "description": "Update note metadata in RemNote with an optional title change, exact additive/removal alias operations, optional text highlighting, typed rich text front/back composition (text tokens may contain \\n soft line breaks), direct card-hint editing (frontCardHint/backCardHint set or null/empty clear), or merging another Rem into this one. Existing card hints are preserved automatically when replacing title, richText, or richTextBack without passing the corresponding hint field explicitly. The title supports exact Rem references as [[id:<remId>]]."
     },
     {
       "name": "remnote_set_document_status",
@@ -101,6 +101,10 @@
       "description": "Create a native RemNote multiple-choice card atomically in one call: question Rem with Multiple Choice (mc) powerup, option children marked as card items with the correct option placed first (RemNote SDK 0.0.46 has no correct-answer setter; index 0 is correct by default and options shuffle in practice), optional per-option Extra Card Detail rationales, optional Extra Card Detail explanation under the question, and optional frontCardHint (verified live in RemNote MC study UI as a lightbulb hint pill; backCardHint is omitted because MC cards are forward-only and never render card-hint-front). Validates every input before creating any Rem and rolls back everything created so far if any step fails. Requires write operations."
     },
     {
+      "name": "remnote_create_multiple_choice_batch",
+      "description": "Create up to 50 native RemNote multiple-choice cards sequentially in one MCP call (cuts client round-trips while giving each card its own fresh per-call timeout and rollback). Continues past individual item failures and returns created cards plus per-item failures. Requires write operations."
+    },
+    {
       "name": "remnote_manage_portal",
       "description": "Create a portal, add or remove a Rem from a portal, or read a portal's directly included Rems without changing their hierarchy. read works without write operations; other operations require writes."
     },
@@ -114,7 +118,7 @@
     },
     {
       "name": "remnote_set_rich_text",
-      "description": "Replace a non-card Rem's text with validated raw rich-text elements: plain strings (may contain newlines for multi-line Rems) and formatted text elements { i:\"m\", text, b/l/u/code/sup/sub/h/tc/url/qId/language } where qId accepts an http(s) URL or an existing target Rem ID for an internal bullet link (cannot be combined with url). Refuses Rems holding flashcard data (back text, cloze, occlusion)."
+      "description": "Replace a non-card Rem's text with validated raw rich-text elements: plain strings (may contain newlines for multi-line Rems) and formatted text elements { i:\"m\", text, b/l/u/code/sup/sub/h/tc/url/qId/language } where qId accepts an http(s) URL or an existing target Rem ID for an internal bullet link (cannot be combined with url). Text color tc uses RemNote SDK RemColor: 0=clear/default, 1=Red, 2=Orange, 3=Yellow, 4=Green, 5=Purple, 6=Blue, 7=Gray, 8=Brown, 9=Pink (note: 5 is Purple, 6 is Blue). Refuses Rems holding flashcard data (back text, cloze, occlusion)."
     },
     {
       "name": "remnote_set_image_size",
