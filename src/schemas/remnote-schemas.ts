@@ -846,10 +846,12 @@ export const CreateMultipleChoiceSchema = z
 export const CreateMultipleChoiceBatchSchema = z
   .object({
     items: z
-      .array(CreateMultipleChoiceSchema)
+      .array(z.unknown())
       .min(1, 'items must contain at least 1 MCQ definition')
       .max(50, 'items may contain at most 50 MCQ definitions per call')
-      .describe('Ordered list of multiple-choice questions to create sequentially'),
+      .describe(
+        'Ordered list of multiple-choice questions to create sequentially; each item is validated individually with CreateMultipleChoiceSchema so one invalid item becomes a per-item failure instead of aborting the batch'
+      ),
     parentRemId: z
       .string()
       .min(1)

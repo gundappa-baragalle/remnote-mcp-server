@@ -2150,6 +2150,64 @@ describe('Tool Handlers - P1 capabilities', () => {
     ]);
   });
 
+  it('should report an item with an out-of-range correctOption as a per-item failure and create valid items', async () => {
+    mockWsServer.sendRequest
+      .mockResolvedValueOnce({
+        questionRemId: 'q-1',
+        title: 'Q1',
+        optionRemIds: ['o-1', 'o-2'],
+        correctOptionId: 'o-1',
+        correctOptionText: 'A',
+      })
+      .mockResolvedValueOnce({
+        questionRemId: 'q-3',
+        title: 'Q3',
+        optionRemIds: ['o-3', 'o-4'],
+        correctOptionId: 'o-4',
+        correctOptionText: 'Y',
+      });
+
+    const res = (await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_create_multiple_choice_batch',
+        arguments: {
+          parentRemId: 'quiz-parent',
+          items: [
+            { question: 'Q1', options: [{ text: 'A' }, { text: 'B' }], correctOption: 0 },
+            { question: 'Q2 bad', options: [{ text: 'C' }, { text: 'D' }], correctOption: 5 },
+            { question: 'Q3', options: [{ text: 'X' }, { text: 'Y' }], correctOption: 1 },
+          ],
+        },
+      },
+    })) as ToolSuccessResult;
+
+    expect(res.isError).toBeUndefined();
+    expect(mockWsServer.sendRequest).toHaveBeenCalledTimes(2);
+    expect(mockWsServer.sendRequest).toHaveBeenNthCalledWith(1, 'create_multiple_choice', {
+      question: 'Q1',
+      options: [{ text: 'A' }, { text: 'B' }],
+      correctOption: 0,
+      parentRemId: 'quiz-parent',
+    });
+    expect(mockWsServer.sendRequest).toHaveBeenNthCalledWith(2, 'create_multiple_choice', {
+      question: 'Q3',
+      options: [{ text: 'X' }, { text: 'Y' }],
+      correctOption: 1,
+      parentRemId: 'quiz-parent',
+    });
+    expect(res.structuredContent).toMatchObject({ total: 3, succeeded: 2, failed: 1 });
+    expect(
+      (res.structuredContent?.created as Array<{ index: number }>).map((c) => c.index)
+    ).toEqual([0, 2]);
+    expect(res.structuredContent?.failures).toEqual([
+      {
+        index: 1,
+        question: 'Q2 bad',
+        error: 'correctOption: correctOption index 5 is out of range (expected 0..1)',
+      },
+    ]);
+  });
+
   it('should reject invalid image size scope combinations and invalid rich text elements', async () => {
     const badImage = (await mockServer.callHandler(CallToolRequestSchema, {
       params: {

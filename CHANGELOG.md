@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.26.1] - 2027-01-01
+
+### Fixed
+
+- Validate each item in `remnote_create_multiple_choice_batch` individually with `CreateMultipleChoiceSchema.safeParse`
+  inside the loop instead of rejecting the entire batch at the schema layer when one item has an invalid field (such as
+  an out-of-range `correctOption`). Valid items are created and invalid items are returned in `failures` without sending
+  them to the bridge.
+
 ## [0.26.0] - 2026-12-31
 
 ### Added

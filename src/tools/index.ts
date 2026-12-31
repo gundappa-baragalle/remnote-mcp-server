@@ -2887,7 +2887,31 @@ export function registerAllTools(
           const created: Array<Record<string, unknown>> = [];
           const failures: Array<{ index: number; question?: string; error: string }> = [];
           for (let index = 0; index < args.items.length; index += 1) {
-            const item = args.items[index];
+            const rawItem = args.items[index];
+            const rawQuestion =
+              rawItem &&
+              typeof rawItem === 'object' &&
+              !Array.isArray(rawItem) &&
+              typeof (rawItem as Record<string, unknown>).question === 'string'
+                ? ((rawItem as Record<string, unknown>).question as string)
+                : undefined;
+            const parsedItem = CreateMultipleChoiceSchema.safeParse(rawItem);
+            if (!parsedItem.success) {
+              const errorMessage = parsedItem.error.issues
+                .map((issue) =>
+                  issue.path.length > 0
+                    ? `${issue.path.join('.')}: ${issue.message}`
+                    : issue.message
+                )
+                .join('; ');
+              failures.push({
+                index,
+                ...(rawQuestion !== undefined ? { question: rawQuestion } : {}),
+                error: errorMessage,
+              });
+              continue;
+            }
+            const item = parsedItem.data;
             const payload = {
               ...item,
               ...(item.parentRemId === undefined && args.parentRemId !== undefined
