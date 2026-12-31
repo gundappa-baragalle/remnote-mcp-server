@@ -692,8 +692,9 @@ history).
 ## remnote_set_rich_text
 
 Replace a non-card Rem's text with validated raw rich-text elements: plain strings (may contain `\n` for multi-line
-Rems) and `{ i: "m", text, b/l/u/code/sup/sub/h/tc/url/language }` formatted text elements. Refuses Rems holding
-flashcard data (back text, cloze `cId`, or occlusion blocks).
+Rems) and `{ i: "m", text, b/l/u/code/sup/sub/h/tc/url/qId/language }` formatted text elements (`qId` accepts an
+`http(s)` URL or an existing target Rem ID for an internal bullet link; cannot be combined with `url`). Refuses Rems
+holding flashcard data (back text, cloze `cId`, or occlusion blocks).
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|

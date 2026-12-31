@@ -2044,6 +2044,41 @@ describe('Tool Handlers - P1 capabilities', () => {
     });
   });
 
+  it('should forward superscript qId bullet links in remnote_set_rich_text and reject url+qId together', async () => {
+    const richText = [
+      { i: 'm', b: true, text: 'WE, THE PEOPLE OF INDIA' },
+      ', having solemnly resolved to constitute India into a ',
+      { i: 'm', sup: true, qId: 'fn-1', text: '1' },
+      { i: 'm', b: true, text: '[SOVEREIGN SOCIALIST SECULAR DEMOCRATIC REPUBLIC]' },
+      '\n',
+      { i: 'm', sup: true, qId: 'fn-2', text: '2' },
+      '[unity and integrity of the Nation];',
+    ];
+    await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_set_rich_text',
+        arguments: { remId: 'preamble-1', richText },
+      },
+    });
+    expect(mockWsServer.sendRequest).toHaveBeenCalledWith('set_rich_text', {
+      remId: 'preamble-1',
+      richText,
+    });
+
+    mockWsServer.sendRequest.mockClear();
+    const invalid = (await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_set_rich_text',
+        arguments: {
+          remId: 'preamble-1',
+          richText: [{ i: 'm', text: '1', url: 'https://example.com', qId: 'fn-1' }],
+        },
+      },
+    })) as ToolSuccessResult;
+    expect(invalid.isError).toBe(true);
+    expect(mockWsServer.sendRequest).not.toHaveBeenCalled();
+  });
+
   it('should reject invalid image size scope combinations and invalid rich text elements', async () => {
     const badImage = (await mockServer.callHandler(CallToolRequestSchema, {
       params: {

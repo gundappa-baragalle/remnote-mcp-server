@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.1] - 2026-12-26
+
+### Added
+
+- Support `qId` on `remnote_set_rich_text` raw text elements (`i: "m"`) for `http(s)` URLs and existing target Rem IDs
+  (internal bullet links such as superscript footnote links), rejecting `url` + `qId` together and empty `qId` values.
+  Regenerated MCPB metadata and updated tool docs.
+
 ## [0.25.0] - 2026-12-21
 
 ### Added

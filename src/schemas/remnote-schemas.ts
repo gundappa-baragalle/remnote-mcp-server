@@ -979,9 +979,13 @@ const RawRichTextElementSchema = z
     h: z.union([z.string(), z.number()]).optional(),
     tc: z.union([z.string(), z.number()]).optional(),
     url: z.string().optional(),
+    qId: z.string().min(1).optional(),
     language: z.string().optional(),
   })
-  .strict();
+  .strict()
+  .refine((el) => !(el.url !== undefined && el.qId !== undefined), {
+    message: 'Cannot specify both url and qId on the same rich-text element',
+  });
 
 export const SetRichTextSchema = z
   .object({
@@ -993,7 +997,7 @@ export const SetRichTextSchema = z
       .array(z.union([z.string(), RawRichTextElementSchema]))
       .min(1)
       .describe(
-        'Raw rich-text elements: plain strings (may contain newlines) or { i:"m", text, b/l/u/code/sup/sub/h/tc/url/language }'
+        'Raw rich-text elements: plain strings (may contain newlines) or { i:"m", text, b/l/u/code/sup/sub/h/tc/url/qId/language }'
       ),
     timeoutMs: TimeoutMsSchema,
   })

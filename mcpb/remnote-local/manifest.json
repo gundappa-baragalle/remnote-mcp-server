@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "remnote-local",
   "display_name": "RemNote Local",
-  "version": "0.25.0",
+  "version": "0.25.1",
   "description": "Use a locally running RemNote MCP Server from Claude Desktop or Cowork without a public HTTPS tunnel.",
   "long_description": "RemNote Local is a Claude Desktop extension that exposes RemNote MCP tools over stdio and forwards calls to a local remnote-mcp-server Streamable HTTP endpoint. It can also be used by Claude Cowork in Claude Desktop when desktop extensions are enabled. Start remnote-mcp-server and keep the RemNote Automation Bridge plugin connected before using the tools.",
   "author": { "name": "Robert Spiegel", "email": "nightingale7@gmail.com" },
@@ -114,7 +114,7 @@
     },
     {
       "name": "remnote_set_rich_text",
-      "description": "Replace a non-card Rem's text with validated raw rich-text elements: plain strings (may contain newlines for multi-line Rems) and formatted text elements { i:\"m\", text, b/l/u/code/sup/sub/h/tc/url/language }. Refuses Rems holding flashcard data (back text, cloze, occlusion)."
+      "description": "Replace a non-card Rem's text with validated raw rich-text elements: plain strings (may contain newlines for multi-line Rems) and formatted text elements { i:\"m\", text, b/l/u/code/sup/sub/h/tc/url/qId/language } where qId accepts an http(s) URL or an existing target Rem ID for an internal bullet link (cannot be combined with url). Refuses Rems holding flashcard data (back text, cloze, occlusion)."
     },
     {
       "name": "remnote_set_image_size",
