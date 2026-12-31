@@ -53,13 +53,27 @@ export function registerCreateCommand(program: Command): void {
       const result = await client.execute('create_note', payload);
       console.log(
         formatResult(result, format, (data) => {
-          const r = data as { remIds?: string[]; titles?: string[] };
+          const r = data as {
+            remIds?: string[];
+            titles?: string[];
+            parentRemIds?: Array<string | null>;
+            warnings?: string[];
+          };
           const ids = r.remIds || [];
           const titles = r.titles || [];
-          if (ids.length === 0) return 'No Rems created.';
-          return titles
-            .map((t, i) => `Created: ${t || '(untitled)'} (ID: ${ids[i] || 'unknown'})`)
-            .join('\n');
+          const parents = r.parentRemIds || [];
+          const warnings = r.warnings || [];
+          const lines =
+            ids.length === 0
+              ? ['No Rems created.']
+              : titles.map((t, i) => {
+                  const parentSuffix = parents[i] ? ` [parent: ${parents[i]}]` : '';
+                  return `Created: ${t || '(untitled)'} (ID: ${ids[i] || 'unknown'})${parentSuffix}`;
+                });
+          for (const warning of warnings) {
+            lines.push(`Warning: ${warning}`);
+          }
+          return lines.join('\n');
         })
       );
     } catch (error) {

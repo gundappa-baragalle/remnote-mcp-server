@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.26.0] - 2026-12-31
+
+### Added
+
+- Add `remnote_create_multiple_choice_batch` MCP tool (up to 50 cards created sequentially in one call via per-card
+  `create_multiple_choice` requests so each card keeps its own fresh 60s timeout and rollback, continuing past per-item
+  failures).
+- Add optional `rootRemId`, `parentRemIds`, and `warnings` fields to `remnote_create_note` outputSchema (warns when
+  markdown content looks like a lettered options list that creates plain bullets instead of native MC cards). Also
+  show `[parent: <id>]` and `Warning:` lines in `remnote-cli create --text`.
+
+### Fixed
+
+- Accept canonical non-negative numeric strings (e.g. `"1"`) as 0-based indexes in `CreateMultipleChoiceSchema` and
+  `remnote_create_multiple_choice` when no option text matches literally (exact option text match still wins).
+
+### Changed
+
+- Document `\\n` soft line break support in `remnote_create_multiple_choice` (`question`, `options[].text`,
+  `explanation`) and `remnote_update_note` (`richText`, `richTextBack`).
+- Document automatic hint preservation in `remnote_update_note` when replacing `title`, `richText`, or `richTextBack`
+  without explicit `frontCardHint`/`backCardHint`.
+- Document exact RemNote SDK `0.0.46` `RemColor` palette for `tc` in `remnote_set_rich_text` (`0=clear`, `1=Red`,
+  `2=Orange`, `3=Yellow`, `4=Green`, `5=Purple`, `6=Blue`, `7=Gray`, `8=Brown`, `9=Pink` — noting `5` and `6` order).
+- Bump `remnote_get_playbook` to `1.21.0`, regenerate MCPB metadata, and update `docs/guides/tools-reference.md`.
+
 ## [0.25.1] - 2026-12-26
 
 ### Added
