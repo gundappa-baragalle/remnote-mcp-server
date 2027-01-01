@@ -8,6 +8,7 @@ import {
   CreateNoteSchema,
   SearchSchema,
   SearchByTagSchema,
+  GetReferencingRemsSchema,
   ReadNoteSchema,
   UpdateNoteSchema,
   SetDocumentStatusSchema,
@@ -1135,5 +1136,20 @@ describe('CreateMultipleChoiceSchema and CreateMultipleChoiceBatchSchema', () =>
     expect(() =>
       CreateMultipleChoiceBatchSchema.parse({ items: [{ question: 'Q' }], extra: true })
     ).toThrow();
+  });
+});
+
+describe('GetReferencingRemsSchema', () => {
+  it('should apply defaults and validate bounds', () => {
+    expect(GetReferencingRemsSchema.parse({ remId: 'concept-1' })).toEqual({
+      remId: 'concept-1',
+      includeParentTagged: true,
+      limit: 50,
+      offset: 0,
+      view: 'standard',
+    });
+    expect(() => GetReferencingRemsSchema.parse({ remId: '' })).toThrow();
+    expect(() => GetReferencingRemsSchema.parse({ remId: 'c1', limit: 151 })).toThrow();
+    expect(() => GetReferencingRemsSchema.parse({ remId: 'c1', offset: -1 })).toThrow();
   });
 });

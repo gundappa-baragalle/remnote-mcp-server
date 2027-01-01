@@ -53,6 +53,7 @@ export const READ_BRIDGE_ACTIONS = new Set([
   'get_media_locator',
   'query_cards',
   'get_property_values',
+  'get_referencing_rems',
 ]);
 
 function isWriteBridgeAction(action: string, payload?: Record<string, unknown>): boolean {

@@ -542,14 +542,14 @@ describe('Tool Registration', () => {
     expect(mockServer.hasHandler(ListToolsRequestSchema)).toBe(true);
   });
 
-  it('should return all 35 tools in list', async () => {
+  it('should return all 36 tools in list', async () => {
     registerAllTools(mockServer as never, mockWsServer as never, createMockLogger());
 
     const result = (await mockServer.callHandler(ListToolsRequestSchema, {})) as {
       tools: unknown[];
     };
 
-    expect(result.tools).toHaveLength(35);
+    expect(result.tools).toHaveLength(36);
   });
 
   it('should advertise timeoutMs on bridge-backed tool inputs only', () => {
@@ -1595,7 +1595,7 @@ describe('Tool Handlers - get_playbook', () => {
       params: { name: 'remnote_get_playbook', arguments: {} },
     })) as ToolSuccessResult;
 
-    expect(result.structuredContent?.playbookVersion).toBe('1.21.0');
+    expect(result.structuredContent?.playbookVersion).toBe('1.22.0');
     expect(Array.isArray(result.structuredContent?.decisionTree)).toBe(true);
     expect((result.structuredContent?.decisionTree as unknown[])?.length).toBeGreaterThan(0);
     expect(result.structuredContent?.decisionTree).toContain(
@@ -2206,6 +2206,53 @@ describe('Tool Handlers - P1 capabilities', () => {
         error: 'correctOption: correctOption index 5 is out of range (expected 0..1)',
       },
     ]);
+  });
+
+  it('should validate and dispatch remnote_get_referencing_rems', async () => {
+    mockWsServer.sendRequest.mockResolvedValueOnce({
+      remId: 'TKyDmwhgXK54YDW1f',
+      targetTitle: 'Inflation',
+      totalRaw: 2,
+      totalUnique: 2,
+      totalCount: 1,
+      offset: 0,
+      limit: 25,
+      hasMore: false,
+      results: [
+        {
+          remId: 'cell-1',
+          title: 'concepts',
+          headline: 'concepts',
+          remType: 'descriptor',
+          isProperty: true,
+          parentRemId: 'row-1',
+          parentTitle: 'PTGS-2025-1/',
+          matchedTagOn: 'parent',
+          referenceKind: 'primary',
+        },
+      ],
+    });
+    const res = (await mockServer.callHandler(CallToolRequestSchema, {
+      params: {
+        name: 'remnote_get_referencing_rems',
+        arguments: {
+          remId: 'TKyDmwhgXK54YDW1f',
+          tagRemId: 'H6heo9CTT0aJL3v8v',
+          limit: 25,
+          offset: 0,
+        },
+      },
+    })) as ToolSuccessResult;
+    expect(res.isError).toBeUndefined();
+    expect(mockWsServer.sendRequest).toHaveBeenCalledWith('get_referencing_rems', {
+      remId: 'TKyDmwhgXK54YDW1f',
+      tagRemId: 'H6heo9CTT0aJL3v8v',
+      includeParentTagged: true,
+      limit: 25,
+      offset: 0,
+      view: 'standard',
+    });
+    expect(res.structuredContent).toMatchObject({ totalCount: 1, targetTitle: 'Inflation' });
   });
 
   it('should reject invalid image size scope combinations and invalid rich text elements', async () => {

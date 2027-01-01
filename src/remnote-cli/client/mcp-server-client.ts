@@ -10,6 +10,7 @@ export const BRIDGE_ACTION_TO_TOOL: Readonly<Record<string, string>> = {
   create_note: 'remnote_create_note',
   search: 'remnote_search',
   search_by_tag: 'remnote_search_by_tag',
+  get_referencing_rems: 'remnote_get_referencing_rems',
   read_note: 'remnote_read_note',
   get_daily_doc: 'remnote_get_daily_doc',
   get_media: 'remnote_get_media',

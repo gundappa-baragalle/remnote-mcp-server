@@ -228,6 +228,10 @@ child lines under a card become card hints; paste mode does not interpret those 
     `--multiple-choice-correct` (honest `multipleChoiceCorrectNote` when no SDK setter is exposed).
   - In markdown content for `create`/`insert-children`/`replace-children`, lines starting with `/extra` become Extra
     Card Detail powerups and `/hint` lines under a card become card hints.
+- Inbound concept/note references (NOT tags):
+  - `remnote-cli referencing-rems <rem-id> [--tag-id <table-or-tag-id>] [--parent-id <id>] [--self-only] [--limit <n>] [--offset <n>] [--view compact|standard|full] --text`
+    (backed by SDK `rem.remsReferencingThis()`; with `--tag-id`, resolves both self-tagged Rems and parent-tagged
+    property cells by default so table rows like `pquestions` can be retrieved from `parentRemId`/`parentTitle`).
 - Delete a Rem and its descendants (permanent, dry-run first; requires bridge delete setting):
   - Preview: `remnote-cli delete-note <rem-id> --text`
   - Apply only after user approval, with the previewed count:

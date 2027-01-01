@@ -24,11 +24,12 @@ When changing action names, payloads, or response semantics, validate this repo 
 
 ## Contract Map (Current)
 
-### External MCP Tool Surface (34)
+### External MCP Tool Surface (36)
 
 - `remnote_create_note`
 - `remnote_search`
 - `remnote_search_by_tag`
+- `remnote_get_referencing_rems`
 - `remnote_read_note`
 - `remnote_get_daily_doc`
 - `remnote_get_media`
@@ -41,6 +42,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote_create_table`
 - `remnote_create_table_row`
 - `remnote_create_multiple_choice`
+- `remnote_create_multiple_choice_batch`
 - `remnote_manage_portal`
 - `remnote_create_link_rem`
 - `remnote_query_cards`
@@ -66,6 +68,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 - `remnote-cli create`
 - `remnote-cli search`
 - `remnote-cli search-by-tag`
+- `remnote-cli referencing-rems`
 - `remnote-cli read`
 - `remnote-cli get-daily-doc`
 - `remnote-cli get-media`
@@ -102,7 +105,7 @@ When changing action names, payloads, or response semantics, validate this repo 
 
 ### Bridge Action Mapping and Compatibility
 
-- Most tools map to same conceptual bridge actions (`create_note`, `search`, `search_by_tag`, `read_note`, `get_daily_doc`, `get_media_locator`,
+- Most tools map to same conceptual bridge actions (`create_note`, `search`, `search_by_tag`, `get_referencing_rems`, `read_note`, `get_daily_doc`, `get_media_locator`,
   `list_children`, `move_note`, `delete_note`, `update_note`, `set_document_status`, `set_rem_features`,
   `create_table`, `create_table_row`, `create_multiple_choice`, `manage_portal`, `create_link_rem`, `query_cards`, `get_property_values`,
   `set_rich_text`, `set_image_size`, `set_font_size`, `add_source`, `insert_children`, `replace_children`,

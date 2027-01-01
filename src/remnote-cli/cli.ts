@@ -4,6 +4,7 @@ import { DEFAULT_MCP_URL } from './config.js';
 import { registerCreateCommand } from './commands/create.js';
 import {
   registerListChildrenCommand,
+  registerReferencingRemsCommand,
   registerSearchByTagCommand,
   registerSearchCommand,
 } from './commands/search.js';
@@ -67,6 +68,7 @@ export function createProgram(version: string): Command {
   registerCreateCommand(program);
   registerSearchCommand(program);
   registerSearchByTagCommand(program);
+  registerReferencingRemsCommand(program);
   registerListChildrenCommand(program);
   registerReadCommand(program);
   registerGetDailyDocCommand(program);
