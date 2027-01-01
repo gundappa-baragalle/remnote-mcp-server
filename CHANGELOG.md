@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.0] - 2027-01-01
+
+### Added
+
+- Add read-only `remnote_get_referencing_rems` MCP tool and `remnote-cli referencing-rems <rem-id>` command backed by
+  bridge `get_referencing_rems` (`rem.remsReferencingThis()`): deduplicated, deterministically sorted inbound reference
+  lookup with `offset`/`limit` paging, `view` (`compact`/`standard`/`full`), `parentRemId` and `tagRemId` filtering
+  (`includeParentTagged` defaults to `true` so table property cells resolve to their parent row with
+  `matchedTagOn: "parent"`), `isProperty`, `tags`, `parentTags`, `aliasIds`, and `referenceKind`.
+- Classify `get_referencing_rems` in `READ_BRIDGE_ACTIONS` (30s default read timeout).
+- Bump `remnote_get_playbook` to `1.22.0`, regenerate MCPB metadata, and update `AGENTS.md`,
+  `skills/remnote/SKILL.md`, `docs/guides/tools-reference.md`, and `docs/guides/remnote-cli-command-reference.md`.
+
 ## [0.26.1] - 2027-01-01
 
 ### Fixed

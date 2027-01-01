@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "remnote-local",
   "display_name": "RemNote Local",
-  "version": "0.26.1",
+  "version": "0.27.0",
   "description": "Use a locally running RemNote MCP Server from Claude Desktop or Cowork without a public HTTPS tunnel.",
   "long_description": "RemNote Local is a Claude Desktop extension that exposes RemNote MCP tools over stdio and forwards calls to a local remnote-mcp-server Streamable HTTP endpoint. It can also be used by Claude Cowork in Claude Desktop when desktop extensions are enabled. Start remnote-mcp-server and keep the RemNote Automation Bridge plugin connected before using the tools.",
   "author": { "name": "Robert Spiegel", "email": "nightingale7@gmail.com" },
@@ -31,6 +31,10 @@
     {
       "name": "remnote_search_by_tag",
       "description": "Find notes by exact tag Rem ID. Supports cursor paging through hasMore/nextCursor. Default resultMode=\"context\" returns resolved ancestor context targets with matchedRems; resultMode=\"tagged\" returns directly tagged Rems with context metadata. Request ancestorDepth to include parent-first ancestors on both context results and matchedRems."
+    },
+    {
+      "name": "remnote_get_referencing_rems",
+      "description": "Read-only inbound reference lookup for a concept or note Rem using RemNote SDK rem.remsReferencingThis() (no full table scan). Use this instead of remnote_search_by_tag for concept backlinks (e.g. finding pquestions rows referencing an Inflation concept). Deduplicates and sorts deterministically by Rem ID with offset/limit paging. When tagRemId is supplied, matches both directly tagged Rems (matchedTagOn=\"self\") and — by default — property/child cells whose direct parent row carries tagRemId (matchedTagOn=\"parent\"), returning parentRemId/parentTitle so callers can read the containing row. Exposes aliasIds and referenceKind when present in rich text."
     },
     {
       "name": "remnote_read_note",

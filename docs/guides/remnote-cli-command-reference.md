@@ -197,6 +197,7 @@ Examples:
 remnote-cli search-by-tag --tag-id <tag-rem-id>
 remnote-cli search-by-tag --tag-id <tag-rem-id> --result-mode tagged
 remnote-cli search-by-tag --tag-id <tag-rem-id> --limit 10 --cursor "search_by_tag:v1:..."
+remnote-cli referencing-rems <rem-id> [--tag-id <tag-rem-id>] [--parent-id <id>] [--self-only] [--limit <n>] [--offset <n>] [--view compact|standard|full] [--timeout-ms <ms>]
 remnote-cli search-by-tag --tag-id <tag-rem-id> --content-mode markdown --depth 2 --text
 ```
 

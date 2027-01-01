@@ -176,6 +176,53 @@ export const FALLBACK_TOOLS = [
     },
   },
   {
+    name: 'remnote_get_referencing_rems',
+    description:
+      'Read-only inbound reference lookup for a concept or note Rem using RemNote SDK rem.remsReferencingThis() (no full table scan). Use this instead of remnote_search_by_tag for concept backlinks (e.g. finding pquestions rows referencing an Inflation concept). Deduplicates and sorts deterministically by Rem ID with offset/limit paging. When tagRemId is supplied, matches both directly tagged Rems (matchedTagOn="self") and — by default — property/child cells whose direct parent row carries tagRemId (matchedTagOn="parent"), returning parentRemId/parentTitle so callers can read the containing row. Exposes aliasIds and referenceKind when present in rich text.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        remId: {
+          type: 'string',
+          description: 'Target concept or note Rem ID whose inbound references should be listed',
+        },
+        tagRemId: {
+          type: 'string',
+          description:
+            'Optional exact tag/table Rem ID filter (matches directly tagged Rems and, unless includeParentTagged=false, property/child cells whose direct parent row carries tagRemId)',
+        },
+        parentRemId: {
+          type: 'string',
+          description: 'Optional exact direct parent Rem ID filter',
+        },
+        includeParentTagged: {
+          type: 'boolean',
+          description:
+            'When tagRemId is provided, also match property/child Rems whose direct parent row carries tagRemId (default: true)',
+        },
+        limit: {
+          type: 'number',
+          description: 'Maximum results per page (1-150, default: 50)',
+        },
+        offset: {
+          type: 'number',
+          description: '0-based offset into sorted matching results (default: 0)',
+        },
+        view: {
+          type: 'string',
+          enum: ['compact', 'standard', 'full'],
+          description: 'Output detail level: compact, standard (default), or full',
+        },
+        timeoutMs: {
+          type: 'number',
+          description: 'Per-call bridge wait timeout in milliseconds (default: 30000, max: 180000)',
+        },
+      },
+      required: ['remId'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'remnote_read_note',
     description:
       'Read a specific note from RemNote by its Rem ID. For hierarchy traversal, prefer contentMode="structured" and start shallow (depth=1, childLimit=500), then deepen only selected branches. Request ancestorDepth when placement context matters.',

@@ -22,6 +22,7 @@ write may still complete in RemNote — verify current state before retrying and
 | `remnote_create_note` | Create new notes or flashcards | Adding new knowledge, ideas, references, or flashcards. Supports hierarchical markdown, real aliases, exact tag Rem IDs, and optional root document status. |
 | `remnote_search` | Search knowledge base | Finding existing notes, exploring topics |
 | `remnote_search_by_tag` | Search by exact tag Rem ID | Finding ancestor context for tagged notes |
+| `remnote_get_referencing_rems` | Inbound references via `remsReferencingThis()` | Concept backlinks & `pquestions` rows referencing a concept |
 | `remnote_read_note` | Read note content | Retrieving details, reading hierarchies |
 | `remnote_get_media` | Retrieve managed image content | Fetching an embedded RemNote image by stable metadata ID |
 | `remnote_list_children` | List direct child Rems | Cheap branch traversal without subtree rendering |

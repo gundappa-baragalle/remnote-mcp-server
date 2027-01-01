@@ -1949,4 +1949,35 @@ describe('command bridge action mapping', () => {
       stderrSpy.mockRestore();
     }
   });
+
+  it('maps referencing-rems command to get_referencing_rems', async () => {
+    const spy = await runCommand([
+      'referencing-rems',
+      'TKyDmwhgXK54YDW1f',
+      '--tag-id',
+      'H6heo9CTT0aJL3v8v',
+      '--parent-id',
+      'row-1',
+      '--self-only',
+      '--limit',
+      '20',
+      '--offset',
+      '5',
+      '--view',
+      'full',
+      '--timeout-ms',
+      '45000',
+    ]);
+    expect(spy).toHaveBeenCalledWith('get_referencing_rems', {
+      remId: 'TKyDmwhgXK54YDW1f',
+      tagRemId: 'H6heo9CTT0aJL3v8v',
+      parentRemId: 'row-1',
+      includeParentTagged: false,
+      limit: 20,
+      offset: 5,
+      view: 'full',
+      timeoutMs: 45000,
+    });
+    spy.mockRestore();
+  });
 });

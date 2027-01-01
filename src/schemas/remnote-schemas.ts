@@ -179,6 +179,50 @@ export const ReadNoteSchema = z
   })
   .strict();
 
+export const GetReferencingRemsSchema = z
+  .object({
+    remId: z
+      .string()
+      .min(1)
+      .describe('Target concept or note Rem ID whose inbound references should be listed'),
+    tagRemId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        'Optional exact tag/table Rem ID filter (matches directly tagged Rems, and parent-tagged rows by default so table property cells resolve)'
+      ),
+    parentRemId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('Optional exact direct parent Rem ID filter'),
+    includeParentTagged: z
+      .boolean()
+      .default(true)
+      .describe(
+        'When tagRemId is supplied, also match property/child Rems whose direct parent row carries tagRemId (default: true)'
+      ),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(150)
+      .default(50)
+      .describe('Maximum results per page (1-150)'),
+    offset: z
+      .number()
+      .int()
+      .min(0)
+      .default(0)
+      .describe('0-based offset into sorted matching results'),
+    view: ViewSchema.default('standard').describe(
+      'Output detail level: compact, standard, or full'
+    ),
+    timeoutMs: TimeoutMsSchema,
+  })
+  .strict();
+
 export const GetDailyDocSchema = z
   .object({
     date: z
